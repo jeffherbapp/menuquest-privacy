@@ -1186,7 +1186,7 @@
     bg.loaded = true;
     bgSay("Loading…");
     try {
-      const [res, studio, checks, reads, chains, loading] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading")]);
+      const [res, studio, checks, reads, chains, loading, shared] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading"), callApi("shared_cleanup")]);
       if (res.status === 401 || studio.status === 401) return route();
       if (res.status === 403 || studio.status === 403) return show("denied");
       if (res.status !== 200) return bgSay("Couldn't load background work (" + res.status + ").", true);
@@ -1196,6 +1196,7 @@
       bg.chains = chains.status === 200 ? chains.body : null;
       bg.checks = checks.status === 200 ? checks.body : null;
       bg.loading = loading.status === 200 ? loading.body : null;
+      bg.shared = shared.status === 200 ? shared.body : null;
       bgSay("");
       renderBackground();
     } catch (e) {
@@ -1306,6 +1307,8 @@
     if (bg.checks) parts.push(checksCard(bg.checks));
     // S4: one-time clean-up of the Studio's old saved pages.
     parts.push(snapshotNamesCard());
+    // A3b: deleting shared tables and trips 30 days after their date.
+    if (bg.shared) parts.push(sharedCleanupCard(bg.shared));
 
     // Caps
     const c = el("section", "card costs-card");
@@ -1771,6 +1774,36 @@
     });
     card.append(go, st);
     return card;
+  }
+
+  // A3b (Google data audit): shared tables and trips are deleted 30 days after their date, nightly at
+  // 08:40 UTC. Off until turned on here; turning it on asks first (the server needs confirm and logs it).
+  function sharedCleanupCard(c) {
+    const card = el("section", "card costs-card");
+    card.append(el("h2", null, "Shared tables and trips"));
+    const on = c.on === true;
+    const due = Number(c.tables_due || 0) + Number(c.trips_due || 0);
+    card.append(switchRow(
+      "Delete after 30 days",
+      "Each night at 08:40 UTC (2:40 am Central), shared tables and trips more than 30 days past their date are deleted from the server, " +
+        "with the trips' notification history. Everyone keeps their own record in iCloud. Free.",
+      on, "On", "Off", on ? "Turn off" : "Turn on…",
+      () => on ? bgChange("set_shared_cleanup", { on: false }, "The clean-up is off. Nothing more is deleted.") : turnOnSharedCleanup(c),
+    ));
+    card.append(el("p", "muted",
+      num(c.tables_due) + " of " + num(c.tables_total) + " tables and " + num(c.trips_due) + " of " + num(c.trips_total) + " trips are past 30 days" +
+      (due ? (on ? ": the next run deletes them." : ": deleted on the first run after it's turned on.") : ".") +
+      (c.changed_at ? " Last changed " + when(c.changed_at) + "." : "")));
+    return card;
+  }
+
+  function turnOnSharedCleanup(c) {
+    const ok = window.confirm("Turn on the 30-day clean-up?\n\n" +
+      "From the next run (08:40 UTC, 2:40 am Central) and every night after, shared tables and trips more than 30 days past their date are deleted from the server for good. " +
+      "Right now that's " + num(c.tables_due) + " table" + (Number(c.tables_due) === 1 ? "" : "s") + " and " +
+      num(c.trips_due) + " trip" + (Number(c.trips_due) === 1 ? "" : "s") + ".\n\n" +
+      "Each person's own record in iCloud stays. Only turn this on once the app build that keeps those records has been out a few weeks.");
+    if (ok) bgChange("set_shared_cleanup", { on: true, confirm: true }, "The clean-up is on. It next runs at 08:40 UTC.");
   }
 
   function turnOnSeeding() {
