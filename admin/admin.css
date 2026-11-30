@@ -292,3 +292,8 @@
                  border-radius: 12px; padding: 10px 12px; }
 .card .rs-link .button.small { width: auto; }
 .rs-actions .button-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* G3: the Chains list folds away (it's long) */
+.card details.chains-fold > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.card details.chains-fold[open] > summary { margin-bottom: 8px; }
+.card details.chains-fold td select { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 6px 8px; max-width: 220px; }

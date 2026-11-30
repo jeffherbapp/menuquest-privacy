@@ -244,7 +244,7 @@
       meter("Background this month", caps.month_usd, Number(caps.monthly_usd)),
     );
     card.append(capBox, el("p", "note",
-      "The caps count background work and quality tests, not testers' own adds. Over a cap, background work waits for the next UTC day or month."));
+      "The caps count background work and quality tests, not testers' own adds or the Home hero's Google lookups (those have their own monthly call cap on Background). Over a cap, background work waits for the next UTC day or month."));
 
     // Table
     const cols = [["today", "Today"], ["d7", "7 days"], ["month", "This month"], ["last_month", "Last month"]];
@@ -258,6 +258,7 @@
       ["Background (Google)", ["background_google"]],
       ["Quality tests (Claude)", ["tests_claude"]],
       ["Quality tests (Google)", ["tests_google"]],
+      ["Home hero (Google, list price)", ["quality_google"]],
     ];
     const allKeys = rows.flatMap((r) => r[1]);
     const table = el("table", "periods money");
@@ -1186,7 +1187,7 @@
     bg.loaded = true;
     bgSay("Loading…");
     try {
-      const [res, studio, checks, reads, chains, loading] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading")]);
+      const [res, studio, checks, reads, chains, loading, quality] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading"), callApi("quality")]);
       if (res.status === 401 || studio.status === 401) return route();
       if (res.status === 403 || studio.status === 403) return show("denied");
       if (res.status !== 200) return bgSay("Couldn't load background work (" + res.status + ").", true);
@@ -1196,6 +1197,7 @@
       bg.chains = chains.status === 200 ? chains.body : null;
       bg.checks = checks.status === 200 ? checks.body : null;
       bg.loading = loading.status === 200 ? loading.body : null;
+      bg.quality = quality.status === 200 ? quality.body : null;
       bgSay("");
       renderBackground();
     } catch (e) {
@@ -1222,87 +1224,128 @@
     }
   }
 
-  // G0: the one-off Google quality probe. Counts only; the answer lives in this page until it's
-  // reloaded, and the server keeps nothing from Google either.
-  let probeResult = null;
+  // G3: the Home hero's Google line. The app asks the server whether the hero restaurant is well
+  // rated on Google. Finding a restaurant's Google id is free; the rating lookup is paid past
+  // Google's free 1,000 a month and goes to Pro only (testers for now). Nothing from Google is kept.
+  const SKU_NAMES = {
+    text_search_ids_only: "Id searches (free)",
+    place_details_enterprise: "Rating lookups (paid)",
+    place_details_enterprise_atmosphere: "Rating lookups with Atmosphere (paid)",
+  };
+  const PAID_FOR_NAMES = { pro: "Pro (testers for now)", everyone: "Everyone", nobody: "Nobody" };
 
-  function googleProbeCard() {
-    const c = el("section", "card costs-card");
-    c.append(el("h2", null, "Google quality probe (G0)"));
-    c.append(el("p", "muted", "Looks up 20 restaurants that have an MQ menu (up to 10 in Glen Ellyn and Lombard, the rest " +
-      "from the curated cities) with Google Place Details: rating, review count and review summary. It shows only counts: " +
-      "how many pass 4.3 stars and 200 reviews, and how often the summary names a dish on our menu. Nothing from Google is " +
-      "saved. 20 calls fit in Google's free 1,000 a month, so the real cost is $0 (the spending log counts about $0.40 " +
-      "at list price against the caps). It runs once; a second run within 7 days asks again."));
-    const run = el("button", "button small", "Run probe (20 Google calls)…");
-    run.type = "button";
-    run.addEventListener("click", () => runGoogleProbe(false));
-    c.append(run);
-    if (probeResult) c.append(probeTable(probeResult));
-    return c;
-  }
+  function googleQualityCard(q) {
+    const s = q.settings || {};
+    const card = el("section", "card costs-card");
+    card.append(el("h2", null, "Home hero: Google"));
+    card.append(el("p", "muted", "Shows “★ 4.6 · 1,240 reviews on Google” under the Home hero when it passes the bar. Finding a " +
+      "restaurant's Google id is free and saved. The rating lookup is paid past Google's free 1,000 a month, so only " +
+      PAID_FOR_NAMES[s.paid_for] + " get it; everyone else gets a free Google Maps link. National chains are never the hero. " +
+      "Nothing Google says is stored."));
 
-  async function runGoogleProbe(again) {
-    const ok = window.confirm((again ? "Run the probe again?" : "Run the Google probe?") + "\n\n" +
-      "20 Google Place Details calls (rating, review count, review summary). $0 within Google's free tier. " +
-      "Only counts are shown; nothing is saved.");
-    if (!ok) return;
-    bgSay("Asking Google about 20 restaurants…");
-    try {
-      const res = await callApi("google_probe", again ? { confirm: true, again: true } : { confirm: true });
-      if (res.status === 401) return route();
-      const err = res.body && res.body.error;
-      if (res.status === 409 && err && err.code === "already_ran") {
-        bgSay("");
-        return runGoogleProbe(true);
-      }
-      if (res.status !== 200) return bgSay((err && err.message) || "That didn't work (" + res.status + ").", true);
-      probeResult = res.body;
-      renderBackground();
-      bgSay("Probe done: " + num(probeResult.counts && probeResult.counts.answered) + " of " +
-        num(probeResult.counts && probeResult.counts.asked) + " answered.");
-    } catch (e) {
-      console.error(e);
-      bgSay("Couldn't reach the server. Nothing was run.", true);
-    }
-  }
+    const on = s.enabled === true;
+    card.append(switchRow(
+      "Google line",
+      on ? "On. Lookups stop at " + num(s.monthly_cap) + " a month and " + num(s.per_user_daily) + " per person a day." +
+          (q.paused ? " All paid lookups are paused on Overview, so only the free id search runs." : "")
+        : "Off: the app asks nothing and shows nothing.",
+      on, "On", "Off", on ? "Turn off" : "Turn on…",
+      () => on ? bgChange("set_quality", { enabled: false }, "The Google line is off.") : turnOnQuality(q),
+    ));
 
-  function probeTable(r) {
-    const k = r.counts || {};
-    const wrap = el("div");
-    const rows = [
-      ["Restaurants asked", k.asked],
-      ["… in Glen Ellyn / Lombard", k.localAsked],
-      ["… in curated cities", k.citiesAsked],
-      ["Groups (towns and cities)", k.groups],
-      ["Google answered", k.answered],
-      ["No answer", k.noAnswer],
-      ["Pass 4.3★ and 200 reviews", k.passBar],
-      ["… local", k.passBarLocal],
-      ["… cities", k.passBarCities],
-      ["Have a review summary", k.withSummary],
-      ["Summary names a dish on our menu", k.summaryNamesDish],
-      ["… a two-word-or-longer dish", k.summaryNamesSpecificDish],
-      ["Dish names found in all summaries", k.dishMentions],
-    ];
+    // Calls and money, this month (UTC).
     const t = el("table", "periods money");
-    const tb = el("tbody");
-    for (const [label, v] of rows) {
+    const hr = el("tr");
+    for (const h of ["", "Today", "This month", "Free left", "Real $", "List price $"]) hr.append(el("th", null, h));
+    const thead = el("thead");
+    thead.append(hr);
+    const tbody = el("tbody");
+    for (const u of q.usage || []) {
       const tr = el("tr");
-      tr.append(el("th", null, label), el("td", null, num(v)));
-      tb.append(tr);
+      tr.append(el("th", null, SKU_NAMES[u.sku] || u.sku));
+      tr.append(el("td", null, num(u.today)), el("td", null, num(u.month) + (u.paid ? " of " + num(s.monthly_cap) : "")));
+      tr.append(el("td", null, u.free_left === null || u.free_left === undefined ? "no limit" : num(u.free_left)));
+      tr.append(el("td", null, usd(Number(u.real_usd))), el("td", "muted", usd(Number(u.list_usd))));
+      tbody.append(tr);
     }
-    t.append(tb);
-    wrap.append(el("h3", null, "Results"), t);
-    for (const [title, obj] of [["Stars", k.stars], ["Review counts", k.reviews]]) {
-      wrap.append(el("h3", null, title));
-      const ul = el("ul", "plain-list");
-      for (const [label, v] of Object.entries(obj || {})) ul.append(el("li", null, label + ": " + num(v)));
-      wrap.append(ul);
+    t.append(thead, tbody);
+    const scroller = el("div", "table-scroll");
+    scroller.append(t);
+    card.append(scroller, el("p", "note", "Real $ counts only the calls past Google's free tier. The Costs card shows the list price. " +
+      "These lookups don't count against the background caps."));
+
+    const ids = q.ids || {};
+    const ch = q.chains || {};
+    card.append(el("p", "muted",
+      "Google ids found by search: " + num(ids.linked_by_match) + " · from people's adds: " + num(ids.linked_other) +
+      " · searched, nothing found: " + num(ids.searched_none) + " (tried again after 90 days) · wrong match removed: " +
+      num(ids.mismatch_removed) + "."));
+    card.append(el("p", "muted",
+      "Approved chains: " + num(ch.national) + " national (never the hero), " + num(ch.regional) + " regional, " + num(ch.local) +
+      " local · " + num(ch.set_by_jeff) + " set by you, the rest suggested. Change them in Chains below."));
+
+    // Settings
+    const form = el("form", "caps-form");
+    const field = (labelText, value, attrs) => {
+      const wrap = el("label", "cap-field");
+      const input = el("input");
+      input.type = "number"; input.value = String(value ?? ""); input.inputMode = "decimal";
+      for (const [k, v] of Object.entries(attrs)) input[k] = v;
+      wrap.append(el("span", null, labelText), input);
+      return { wrap, input };
+    };
+    const stars = field("Stars at least", s.min_stars, { min: "1", max: "5", step: "0.1" });
+    const reviews = field("Reviews at least", s.min_reviews, { min: "0", step: "1" });
+    const cap = field("Lookups a month", s.monthly_cap, { min: "0", max: "100000", step: "1" });
+    const daily = field("Per person a day", s.per_user_daily, { min: "0", max: "50", step: "1" });
+    const radius = field("Match within (m)", s.match_radius_m, { min: "10", max: "2000", step: "1" });
+    const whoWrap = el("label", "cap-field");
+    const who = el("select");
+    for (const [v, label] of Object.entries(PAID_FOR_NAMES)) {
+      const o = el("option", null, label);
+      o.value = v;
+      if (v === s.paid_for) o.selected = true;
+      who.append(o);
     }
-    wrap.append(el("p", "muted", "Field mask: " + (r.fieldMask || "–") + " · " + num(r.googleCalls) + " calls · logged at about $" +
-      (typeof r.ledgerEstimateUsd === "number" ? r.ledgerEstimateUsd.toFixed(2) : "–") + " list price. " + (r.note || "")));
-    return wrap;
+    whoWrap.append(el("span", null, "Rating lookup for"), who);
+    const save = el("button", "button small", "Save");
+    save.type = "submit";
+    form.append(stars.wrap, reviews.wrap, cap.wrap, daily.wrap, radius.wrap, whoWrap, save);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const body = {};
+      const numberOf = (input, key, old) => {
+        const n = Number(input.value);
+        if (input.value.trim() !== "" && n !== Number(old)) body[key] = n;
+      };
+      numberOf(stars.input, "minStars", s.min_stars);
+      numberOf(reviews.input, "minReviews", s.min_reviews);
+      numberOf(cap.input, "monthlyCap", s.monthly_cap);
+      numberOf(daily.input, "perUserDaily", s.per_user_daily);
+      numberOf(radius.input, "matchRadiusM", s.match_radius_m);
+      if (who.value !== s.paid_for) body.paidFor = who.value;
+      if (!Object.keys(body).length) return bgSay("Nothing changed.");
+      const spends = [];
+      if (body.monthlyCap > 1000) spends.push("A cap above 1,000 a month: each lookup past Google's free 1,000 costs about $0.02.");
+      if (body.paidFor === "everyone") spends.push("Everyone gets the paid rating lookup, not just Pro.");
+      if (spends.length) {
+        if (!window.confirm("This can spend money:\n\n" + spends.join("\n") + "\n\nSave?")) return;
+        body.confirm = true;
+      }
+      bgChange("set_quality", body, "Google line settings saved.");
+    });
+    card.append(el("h3", null, "Settings"), form);
+    return card;
+  }
+
+  function turnOnQuality(q) {
+    const s = q.settings || {};
+    const ok = window.confirm("Turn the Google line on?\n\n" +
+      "Free: the app finds restaurants' Google ids and gives everyone a Google Maps link.\n" +
+      "Paid: " + PAID_FOR_NAMES[s.paid_for] + " get the rating lookup, at most " + num(s.monthly_cap) + " a month and " +
+      num(s.per_user_daily) + " per person a day. The first 1,000 a month are free; after that about $0.02 each." +
+      (Number(s.monthly_cap) > 1000 ? "" : " With the cap at " + num(s.monthly_cap) + ", this stays at $0."));
+    if (ok) bgChange("set_quality", { enabled: true, confirm: true }, "The Google line is on.");
   }
 
   /** F4: an area's free loading (Overture import, then the Studio's pre-reads), with its buttons. */
@@ -1485,8 +1528,8 @@
       "restaurants from Overture's free map data, then \"Pre-read…\" has it read their menus in advance. Both are free: " +
       "no Google, no Claude. Chain locations share their chain's menu and are skipped."), add);
     parts.push(sd);
+    if (bg.quality) parts.push(googleQualityCard(bg.quality));
     if (bg.chains) parts.push(chainsCard(bg.chains));
-    parts.push(googleProbeCard());
 
     // Queue
     const q = el("section", "card costs-card");
@@ -1744,6 +1787,39 @@
 
   // Chains C4: each chain is read once and its menu used for every location. Approve or ignore the
   // ones found, give a chain its menu page or file (often a menu or nutrition PDF), read it.
+  // G3: each chain's scope (national chains are never the Home hero). The list is long, so it
+  // starts folded, with filters, 25 rows at a time; the page remembers how you left it.
+  const chainsView = { open: false, filter: "all", showAll: false };
+  const CHAIN_FILTERS = [
+    ["all", "All", () => true],
+    ["approved", "Approved", (c) => c.status === "approved"],
+    ["found", "Found", (c) => c.status === "candidate"],
+    ["ignored", "Not a chain", (c) => c.status === "ignored"],
+    ["national", "National", (c) => c.status !== "ignored" && (c.scope || c.suggested) === "national"],
+    ["needs", "Needs a menu", (c) => c.status === "approved" && (!c.menu || c.menu_missing_at || c.menu.dishes < 15)],
+  ];
+  const CHAIN_ROWS = 25;
+
+  function chainScopeCell(c) {
+    const td = el("td");
+    if (c.status === "ignored") { td.textContent = "—"; return td; }
+    const sel = el("select");
+    sel.setAttribute("aria-label", "Scope of " + c.name);
+    const why = c.suggested ? c.suggested + " (" + num(c.states) + " state" + (c.states === 1 ? "" : "s") + ", " +
+      num(c.locations) + " place" + (c.locations === 1 ? "" : "s") + ")" : "–";
+    for (const [v, label] of [["", "Suggested: " + why], ["national", "National"], ["regional", "Regional"], ["local", "Local"]]) {
+      const o = el("option", null, label);
+      o.value = v;
+      if (v === (c.scope || "")) o.selected = true;
+      sel.append(o);
+    }
+    sel.addEventListener("change", () => bgChange("set_chain_scope", { key: c.key, scope: sel.value || null },
+      c.name + (sel.value ? " is " + sel.value + "." : " is back to our suggestion.")));
+    td.append(sel);
+    if ((c.scope || c.suggested) === "national") td.append(el("div", "muted", "Never the Home hero"));
+    return td;
+  }
+
   function chainsCard(list) {
     const card = el("section", "card costs-card");
     card.append(el("h2", null, "Chains"));
@@ -1766,13 +1842,31 @@
       card.append(el("p", "muted", "No chains yet. They're found after each Overture import."));
       return card;
     }
+    const count = (f) => list.filter(CHAIN_FILTERS.find((x) => x[0] === f)[2]).length;
+    const fold = el("details", "chains-fold");
+    fold.open = chainsView.open;
+    fold.addEventListener("toggle", () => { chainsView.open = fold.open; });
+    fold.append(el("summary", null, "The list: " + num(list.length) + " chains · " +
+      num(count("approved")) + " approved · " + num(count("found")) + " found · " + num(count("national")) + " national · " +
+      num(count("needs")) + " need a menu"));
+    card.append(fold);
+    const chips = el("div", "chips");
+    for (const [key, label] of CHAIN_FILTERS) {
+      const chip = button(label + " " + num(count(key)), "chip", () => {
+        chainsView.filter = key; chainsView.showAll = false; renderBackground();
+      });
+      chip.setAttribute("aria-pressed", String(chainsView.filter === key));
+      chips.append(chip);
+    }
+    fold.append(chips);
+    const shown = list.filter((CHAIN_FILTERS.find((x) => x[0] === chainsView.filter) || CHAIN_FILTERS[0])[2]);
     const t = el("table", "periods");
     const hr = el("tr");
-    for (const h of ["Chain", "Locations", "Menu", ""]) hr.append(el("th", null, h));
+    for (const h of ["Chain", "Locations", "Scope", "Menu", ""]) hr.append(el("th", null, h));
     const thead = el("thead");
     thead.append(hr);
     const tbody = el("tbody");
-    for (const c of list) {
+    for (const c of chainsView.showAll ? shown : shown.slice(0, CHAIN_ROWS)) {
       const tr = el("tr");
       const name = el("td");
       name.append(el("strong", null, c.name), el("div", "muted", c.key + " · " + (c.detected_by === "store_locator" ? "store locator" : c.detected_by === "shared_site" ? "shared website" : "added by hand")));
@@ -1807,11 +1901,19 @@
       if (c.status === "approved") {
         actions.append(button("Read now", null, () => bgChange("read_chains", { keys: [c.key] }, "Queued: the Studio reads " + c.name + "'s menu.")));
       }
-      tr.append(name, el("td", null, num(c.locations)), menu, actions);
+      tr.append(name, el("td", null, num(c.locations)), chainScopeCell(c), menu, actions);
       tbody.append(tr);
     }
     t.append(thead, tbody);
-    card.append(t);
+    const scroller = el("div", "table-scroll");
+    scroller.append(t);
+    fold.append(scroller);
+    if (!shown.length) fold.append(el("p", "muted", "None here."));
+    if (shown.length > CHAIN_ROWS) {
+      fold.append(button(chainsView.showAll ? "Show the first " + CHAIN_ROWS : "Show all " + num(shown.length), "button small quiet", () => {
+        chainsView.showAll = !chainsView.showAll; renderBackground();
+      }));
+    }
     return card;
   }
 
