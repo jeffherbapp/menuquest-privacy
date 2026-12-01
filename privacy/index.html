@@ -25,7 +25,7 @@
 
 <main class="narrow page">
 <h1>MenuQuest Privacy Policy</h1>
-<p class="date">Effective November 24, 2026</p>
+<p class="date">Effective December 1, 2026</p>
 
 <p class="summary"><strong>The short version:</strong> MenuQuest has no ads or tracking, and signing in is optional.
 Your restaurants, ratings, notes, trips and reservations stay on your device and in your own iCloud.
@@ -103,6 +103,9 @@ searches, location, or trip destinations (except trips and tables you choose to 
     <tr><td>Your current location</td>
         <td>Apple Maps (on your iPhone)</td>
         <td>Only if you allow location access: when the Restaurants screen is open and you aren't at one of your restaurants, to guess which restaurant you're at (“Are you at…”), and when you open “Add Restaurant,” to list restaurants near you. This goes to Apple, as with any map on your iPhone, under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>; it doesn't go to Google or MenuQuest's server. When you tap a place to add it, its name and location are sent to Google, through MenuQuest's server, to confirm it.</td></tr>
+    <tr><td>The restaurant IDs of Home's top pick and up to 2 back-ups</td>
+        <td>MenuQuest's server → Google (Places API)</td>
+        <td>When Home shows a top pick, to show the restaurant's public Google rating and a link to it in Google Maps. Your location isn't sent. If MenuQuest doesn't know the restaurant's Google Place ID yet, the server finds it from MenuQuest's own name and map pin for the restaurant, and may keep that ID with the restaurant, never with you. Ratings and review counts aren't stored, on the server or on your iPhone: each one is fetched fresh, and the app forgets it when you close it. Opening the Google Maps link is covered by <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</td></tr>
     <tr><td>The menu you scanned: section and dish names, descriptions, prices, and dish tags</td>
         <td>MenuQuest's server (Supabase)</td>
         <td>After you scan a verified restaurant's menu, so the next person who adds that restaurant gets the menu ready-made. Stored with the restaurant's Google Place ID and your random app ID (so bad uploads can be removed). Never includes your photos, ratings, notes, or which dishes you've tried, and isn't shown to other users with anything that identifies you.</td></tr>
@@ -121,7 +124,7 @@ searches, location, or trip destinations (except trips and tables you choose to 
     <tr><td>Names and descriptions of dishes on a restaurant's current menu</td>
         <td>MenuQuest's server → Anthropic (Claude API)</td>
         <td>When you open a restaurant whose menu was saved before MenuQuest started describing dishes, to describe its dishes (cuisine, cooking style, flavors). The whole current menu is sent, so it doesn't reveal which dishes you've tried. Your ratings, notes and history are not sent; recommendations, quests and points are worked out on your device.</td></tr>
-    <tr><td>A random app ID, and how many scans and lookups you made today</td>
+    <tr><td>A random app ID, and how many scans, lookups and Google rating lookups you made today</td>
         <td>MenuQuest's server (Supabase)</td>
         <td>The first time you scan or look up a restaurant, the app gets a random ID with no name, email, or other details attached. The server counts uses per day to keep the service fair and affordable. The counts are only used for that.</td></tr>
   </tbody>
