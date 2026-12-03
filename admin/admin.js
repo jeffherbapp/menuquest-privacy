@@ -1187,7 +1187,7 @@
     bg.loaded = true;
     bgSay("Loading…");
     try {
-      const [res, studio, checks, reads, chains, loading, quality] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading"), callApi("quality")]);
+      const [res, studio, checks, reads, chains, loading, quality, towns] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading"), callApi("quality"), callApi("town_list")]);
       if (res.status === 401 || studio.status === 401) return route();
       if (res.status === 403 || studio.status === 403) return show("denied");
       if (res.status !== 200) return bgSay("Couldn't load background work (" + res.status + ").", true);
@@ -1198,6 +1198,7 @@
       bg.checks = checks.status === 200 ? checks.body : null;
       bg.loading = loading.status === 200 ? loading.body : null;
       bg.quality = quality.status === 200 ? quality.body : null;
+      bg.towns = towns.status === 200 ? towns.body : null;
       bgSay("");
       renderBackground();
     } catch (e) {
@@ -1348,51 +1349,217 @@
     if (ok) bgChange("set_quality", { enabled: true, confirm: true }, "The Google line is on.");
   }
 
-  /** F4: an area's free loading (Overture import, then the Studio's pre-reads), with its buttons. */
-  function freeLoadingCell(area) {
-    const td = el("td", "free-loading");
-    const f = (bg.loading || []).find((x) => x.id === area.id);
-    if (!f) { td.textContent = "–"; return td; }
+  // P2a/P2 (Jeff, 2026-12-03): Areas. A town is picked from Overture's town list (no typing a name
+  // that might not exist); adding it imports its restaurants and then pre-reads every menu it can,
+  // most likely first. All free on the Macs: no Google, no Claude. Each area can be paused,
+  // stopped or deleted.
+  const areasView = { query: "", results: null, picking: null, timer: null, seq: 0 };
+
+  /** Where an area is, in one line, and whether that's a problem. */
+  function areaStatus(f) {
+    const im = f.import || {};
+    if (!f.has_town) return ["Pick the town", "warn"];
+    if (im.requested_at && !im.finished_at) return [im.started_at ? "Importing on the Macs…" : "Waiting for the Macs to import", null];
+    if (im.error) return ["Import failed: " + im.error, "warn"];
+    if (!im.finished_at) return ["Not imported yet", null];
+    if (!f.imported) return ["Overture has no restaurants with websites here", "warn"];
+    if (f.paused) return ["Paused: " + num(f.waiting) + " pre-read" + (f.waiting === 1 ? "" : "s") + " waiting", "warn"];
+    if (f.waiting > 0) return ["Pre-reading: " + num(f.read) + " of " + num(f.queued) + " read", null];
+    if (f.stopped > 0) return ["Stopped: " + num(f.stopped) + " not read", null];
+    return ["Done", null];
+  }
+
+  function areaRow(f) {
+    const tr = el("tr");
+    const name = el("th");
+    name.append(el("div", null, f.label));
+    if (!f.has_town) name.append(el("div", "muted small", "Typed in before the town list"));
+    if (f.town) name.append(el("div", "muted small", (f.town.kind === "county" ? "County" : "Town") +
+      (typeof f.town.places === "number" ? " · about " + num(f.town.places) + " eateries" : "")));
+    const [text, kind] = areaStatus(f);
+    const status = el("td", kind === "warn" ? "bad" : null, text);
+    const imported = el("td");
+    imported.append(el("div", null, num(f.imported)));
+    if (f.chains || f.never_menus) {
+      imported.append(el("div", "muted small", [f.chains ? num(f.chains) + " chain location" + (f.chains === 1 ? "" : "s") : "",
+        f.never_menus ? num(f.never_menus) + " without a menu site" : ""]
+        .filter(Boolean).join(" · ")));
+    }
+    const failed = el("td");
+    if (f.failed > 0) {
+      failed.append(button(num(f.failed), null, () => { showTab("research"); if (window.MQResearch) window.MQResearch.open(f.id); }));
+      failed.title = "Open in To research";
+    } else failed.textContent = "0";
+
+    const actions = el("td", "area-actions");
+    const add = (b) => { if (actions.childElementCount) actions.append(document.createTextNode(" · ")); actions.append(b); };
     const im = f.import || {};
     const importing = im.requested_at && !im.finished_at;
-    const lines = [];
-    if (importing) lines.push(im.started_at ? "Importing on the Studio…" : "Import waiting for the Studio");
-    else if (im.error) lines.push("Import failed: " + im.error);
-    if (f.imported > 0) {
-      lines.push(num(f.imported) + " imported" + (im.finished_at ? " (" + day(im.finished_at) + ")" : "") +
-        (f.chains ? ", " + num(f.chains) + " chain locations" : "") +
-        (f.never_menus ? ", " + num(f.never_menus) + " without a menu site" : ""));
-      if (f.queued > 0) {
-        lines.push(num(f.read) + " of " + num(f.queued) + " menus read" +
-          (f.waiting ? ", " + num(f.waiting) + " waiting" : "") + (f.failed ? ", " + num(f.failed) + " couldn't be read" : ""));
-      }
-      lines.push(num(f.left) + " left to pre-read");
-    } else if (!importing && !im.error) {
-      lines.push(im.finished_at ? "Imported: none found" : "Not imported yet");
-    }
-    for (const l of lines) td.append(el("div", null, l));
-    const actions = el("div");
-    if (!importing) {
-      actions.append(button(f.imported > 0 ? "Import again" : "Import places", null, () =>
-        bgChange("import_area", { areaId: area.id }, "Import asked for. The Studio takes it on its next check.")));
-    }
-    if (f.left > 0) {
-      if (!importing) actions.append(document.createTextNode(" · "));
-      actions.append(button("Pre-read…", null, () => {
-        const v = window.prompt("How many places in " + area.label + " to pre-read? (" + num(f.left) + " left, most likely first)",
-          String(Math.min(f.left, 50)));
-        if (v === null) return;
-        const n = Number(v);
-        if (!Number.isInteger(n) || n < 1 || n > 1000) return bgSay("Enter a whole number from 1 to 1,000.", true);
-        bgChange("preread_area", { areaId: area.id, limit: n }, "Queued for the Studio. Menus come in as it reads them.");
+    if (!f.has_town) add(button("Pick the town…", null, () => pickTownFor(f)));
+    if (f.waiting > 0 && !f.paused) {
+      add(button("Pause", null, () => bgChange("pause_area", { areaId: f.id, paused: true }, f.label + " is paused. Waiting pre-reads hold until you resume.")));
+      add(button("Stop…", null, () => {
+        if (!window.confirm("Stop " + f.label + "'s pre-reads?\n\nThe " + num(f.waiting) + " waiting are dropped. Menus already read stay. Resume queues them again.")) return;
+        bgChange("stop_area", { areaId: f.id }, f.label + ": waiting pre-reads dropped.");
       }));
     }
-    if (f.failed > 0) {
-      actions.append(document.createTextNode(" · "));
-      actions.append(button("To research", null, () => { showTab("research"); if (window.MQResearch) window.MQResearch.open(area.id); }));
+    if (f.paused || (f.stopped > 0 && !(f.waiting > 0))) {
+      add(button("Resume", null, () => bgChange("pause_area", { areaId: f.id, paused: false }, f.label + " is pre-reading again.")));
     }
-    td.append(actions);
-    return td;
+    if (f.has_town && !importing && im.finished_at) {
+      add(button("Import again", null, () => bgChange("import_area", { areaId: f.id }, "Import asked for. The Macs take it on their next check, then pre-read anything new.")));
+    }
+    if (f.has_town && !importing && !im.finished_at && !im.requested_at) {
+      add(button("Import", null, () => bgChange("import_area", { areaId: f.id }, "Import asked for. The Macs take it on their next check.")));
+    }
+    if (f.left > 0 && !importing && !(f.waiting > 0) && !f.paused) {
+      add(button("Pre-read the rest", null, () => bgChange("preread_area", { areaId: f.id, limit: Math.min(f.left, 1000) },
+        "Queued. Menus come in as the Macs read them.")));
+    }
+    add(button("Delete…", "link-button inline danger", () => {
+      const lines = ["Delete " + f.label + "?", ""];
+      if (f.waiting) lines.push("• " + num(f.waiting) + " waiting pre-reads are dropped.");
+      if (f.imported) lines.push("• Its " + num(f.imported) + " imported places go, except ones already queued.");
+      if (f.read) lines.push("• The " + num(f.read) + " menus already read stay in the library.");
+      lines.push("", "This can't be undone, but you can add the town again.");
+      if (!window.confirm(lines.join("\n"))) return;
+      bgChange("delete_area", { areaId: f.id, confirm: true }, f.label + " is deleted.");
+    }));
+
+    tr.append(name, status, imported, el("td", null, num(f.read)), el("td", null, num(f.waiting)), failed, el("td", null, num(f.left)), actions);
+    return tr;
+  }
+
+  function pickTownFor(f) {
+    areasView.picking = { id: f.id, label: f.label };
+    areasView.query = String(f.label || "").split(",")[0].trim();
+    areasView.results = null;
+    renderBackground();
+    searchTowns(areasView.query);
+    const input = document.getElementById("area-town-search");
+    if (input) { input.focus(); input.select(); }
+  }
+
+  async function searchTowns(q) {
+    const seq = ++areasView.seq;
+    if (q.trim().length < 2) { areasView.results = null; return drawTownResults(); }
+    try {
+      const res = await callApi("town_search", { query: q });
+      if (seq !== areasView.seq) return; // a newer search is on its way
+      areasView.results = res.status === 200 && Array.isArray(res.body) ? res.body : [];
+    } catch (e) {
+      console.error(e);
+      areasView.results = [];
+    }
+    drawTownResults();
+  }
+
+  function drawTownResults() {
+    const box = document.getElementById("area-town-results");
+    if (!box) return;
+    const r = areasView.results;
+    if (r === null) return box.replaceChildren();
+    if (!r.length) return box.replaceChildren(el("p", "muted", "No town or county by that name. Try fewer letters, or add \", ST\"."));
+    const ul = el("ul", "town-results");
+    for (const t of r) {
+      const li = el("li");
+      const detail = (t.kind === "county" ? "County" : "Town") + (typeof t.places === "number" ? " · about " + num(t.places) + " eateries" : "");
+      const taken = t.areaId && !(areasView.picking && t.areaId === areasView.picking.id);
+      const b = el("button", "town-pick", "");
+      b.type = "button";
+      b.append(el("strong", null, t.label), el("span", "muted", " " + detail + (taken ? " · already an area" : "")));
+      b.disabled = !!taken;
+      b.addEventListener("click", () => chooseTown(t));
+      li.append(b);
+      ul.append(li);
+    }
+    box.replaceChildren(ul);
+  }
+
+  function chooseTown(t) {
+    const picking = areasView.picking;
+    const msg = picking
+      ? "Make \"" + picking.label + "\" " + t.label + "?\n\nThe Macs import its restaurants again from Overture, then pre-read the new ones. Free."
+      : "Add " + t.label + "?\n\nThe Macs import its restaurants from Overture" + (typeof t.places === "number" ? " (about " + num(t.places) + ")" : "") +
+        ", then pre-read every menu they can, most likely first. Free: no Google, no Claude. You can pause, stop or delete it any time.";
+    if (!window.confirm(msg)) return;
+    areasView.query = ""; areasView.results = null; areasView.picking = null;
+    if (picking) bgChange("set_area_town", { areaId: picking.id, townId: t.id }, picking.label + " is now " + t.label + ". Import asked for.");
+    else bgChange("add_area", { townId: t.id }, t.label + " added. The Macs import it on their next check, then pre-read its menus.");
+  }
+
+  function areasCard() {
+    const card = el("section", "card costs-card");
+    card.append(el("h2", null, "Areas"));
+    const areas = bg.loading || [];
+    const sum = (k) => areas.reduce((t, a) => t + (Number(a[k]) || 0), 0);
+    if (!bg.loading) {
+      card.append(el("p", "status err", "Couldn't load the areas. Try Refresh."));
+    } else {
+      card.append(el("p", "muted", num(areas.length) + " area" + (areas.length === 1 ? "" : "s") + " · " + num(sum("imported")) + " places imported · " +
+        num(sum("read")) + " menus read · " + num(sum("waiting")) + " waiting."));
+    }
+    const sw = (bg.data && bg.data.switches) || {};
+    if (sum("waiting") > 0 && (!sw.background_on || !sw.seeding_on)) {
+      card.append(el("p", "status err", "Pre-reads are waiting: " + (!sw.background_on ? "Background work" : "Pre-loading") + " is off."));
+    }
+
+    // Add (or pick the town for an old area)
+    const tl = bg.towns || {};
+    const add = el("div", "area-add");
+    if (areasView.picking) {
+      const line = el("p", null, "Pick the town for " + areasView.picking.label + ". ");
+      line.append(button("Cancel", null, () => { areasView.picking = null; areasView.query = ""; areasView.results = null; renderBackground(); }));
+      add.append(line);
+    }
+    if (!tl.towns) {
+      add.append(el("p", "muted", tl.error ? "The town list failed: " + tl.error :
+        tl.started_at ? "The Macs are making the town list (a few minutes)…" :
+        "The town list isn't here yet. The Macs make it on their next check (free, from Overture)."));
+    } else {
+      const input = el("input");
+      input.id = "area-town-search";
+      input.type = "search"; input.autocomplete = "off"; input.maxLength = 80;
+      input.placeholder = areasView.picking ? "Town or county" : "Add an area: town or county, e.g. Scottsdale or Denver, CO";
+      input.setAttribute("aria-label", input.placeholder);
+      input.value = areasView.query;
+      input.addEventListener("input", () => {
+        areasView.query = input.value;
+        clearTimeout(areasView.timer);
+        areasView.timer = setTimeout(() => searchTowns(input.value), 250);
+      });
+      add.append(input);
+      const results = el("div");
+      results.id = "area-town-results";
+      results.setAttribute("aria-live", "polite");
+      add.append(results);
+    }
+    card.append(add);
+
+    // The table
+    if (areas.length) {
+      const t = el("table", "periods money areas-table");
+      const head = el("tr");
+      for (const h of ["Area", "Status", "Imported", "Menus read", "Waiting", "Couldn't read", "Left", ""]) head.append(el("th", null, h));
+      const thead = el("thead");
+      thead.append(head);
+      const tbody = el("tbody");
+      for (const f of areas) tbody.append(areaRow(f));
+      t.append(thead, tbody);
+      const scroller = el("div", "table-scroll");
+      scroller.append(t);
+      card.append(scroller);
+    }
+
+    const note = el("p", "note", "Adding a town imports its restaurants from Overture's free map data, then the Macs pre-read every menu they can, " +
+      "most likely first. Chain locations share their chain's menu and are skipped, and so are sites that are never menus (social, delivery). " +
+      "Nobody sees a pre-read menu until someone adds the restaurant. ");
+    if (tl.towns) {
+      note.append(document.createTextNode("Town list: " + num(tl.towns) + " US towns and counties, Overture " + (tl.release || "–") + ". "));
+      note.append(button("Get a fresh list", null, () => bgChange("refresh_towns", {}, "The Macs make a fresh town list on their next check.")));
+    }
+    card.append(note);
+    return card;
   }
 
   function renderBackground() {
@@ -1464,70 +1631,8 @@
     c.append(form);
     parts.push(c);
 
-    // Seeding
-    const sd = el("section", "card costs-card");
-    const seeding = d.seeding || {};
-    sd.append(el("h2", null, "Seed areas"));
-    const totals = el("p", "muted", num(seeding.seeded_total) + " of " + num(seeding.target_total) + " places pre-loaded overall. ");
-    totals.append(button("Change the overall target", null, () => {
-      const v = window.prompt("Most places to pre-load overall:", String(seeding.target_total || 0));
-      if (v === null) return;
-      const n = Number(v);
-      if (!Number.isInteger(n) || n < 0) return bgSay("Enter a whole number.", true);
-      bgChange("set_seed_total", { total: n }, "Overall target saved.");
-    }));
-    sd.append(totals);
-    const t = el("table", "periods money");
-    const head = el("tr");
-    for (const h of ["Area", "Target", "Pre-loaded", "With links", "Last run", "Free loading", ""]) head.append(el("th", null, h));
-    const thead = el("thead");
-    thead.append(head);
-    const tbody = el("tbody");
-    for (const a of seeding.areas || []) {
-      const tr = el("tr", a.active ? null : "faded-row");
-      tr.append(el("th", null, a.label + (a.active ? "" : " (off)")), el("td", null, num(a.target)), el("td", null, num(a.seeded)),
-        el("td", null, num(a.with_links)), el("td", null, a.last_run_at ? day(a.last_run_at) : "–"),
-        freeLoadingCell(a));
-      const actions = el("td");
-      actions.append(
-        button("Target", null, () => {
-          const v = window.prompt("Places to pre-load in " + a.label + ":", String(a.target));
-          if (v === null) return;
-          const n = Number(v);
-          if (!Number.isInteger(n) || n < 1) return bgSay("Enter a whole number of 1 or more.", true);
-          bgChange("save_seed_area", { id: a.id, label: a.label, target: n, active: a.active }, "Area saved.");
-        }),
-        document.createTextNode(" · "),
-        button(a.active ? "Turn off" : "Turn on", null, () =>
-          bgChange("save_seed_area", { id: a.id, label: a.label, target: a.target, active: !a.active }, a.active ? "Area off." : "Area on.")),
-      );
-      tr.append(actions);
-      tbody.append(tr);
-    }
-    t.append(thead, tbody);
-    const scroller = el("div", "table-scroll");
-    scroller.append(t);
-    sd.append(scroller);
-    if (!bg.loading) sd.append(el("p", "muted", "Couldn't load the free loading counts."));
-    const add = el("form", "link-form");
-    const label = el("input");
-    label.type = "text"; label.placeholder = "Area, e.g. Wheaton, IL"; label.maxLength = 120; label.required = true; label.setAttribute("aria-label", "Area");
-    const target = el("input");
-    target.type = "number"; target.min = "1"; target.value = "40"; target.setAttribute("aria-label", "Target places");
-    const addBtn = el("button", "button small", "Add area");
-    addBtn.type = "submit";
-    add.append(label, target, addBtn);
-    add.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const n = Number(target.value);
-      if (label.value.trim().length < 2) return bgSay("Name the area, for example \"Wheaton, IL\".", true);
-      if (!Number.isInteger(n) || n < 1) return bgSay("The target must be a whole number of 1 or more.", true);
-      bgChange("save_seed_area", { label: label.value.trim(), target: n, active: true }, "Area added.");
-    });
-    sd.append(el("p", "muted", "Adding an area spends nothing. Free loading: \"Import places\" has the Studio take the town's " +
-      "restaurants from Overture's free map data, then \"Pre-read…\" has it read their menus in advance. Both are free: " +
-      "no Google, no Claude. Chain locations share their chain's menu and are skipped."), add);
-    parts.push(sd);
+    // Areas (P2)
+    parts.push(areasCard());
     if (bg.quality) parts.push(googleQualityCard(bg.quality));
     if (bg.chains) parts.push(chainsCard(bg.chains));
 
@@ -1569,6 +1674,7 @@
     parts.push(q);
 
     $("bg-body").replaceChildren(...parts);
+    drawTownResults();
   }
 
   // A10: the Nightly checks card.
