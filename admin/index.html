@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#171311" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/site.css?v=3">
-<link rel="stylesheet" href="/admin/admin.css?v=22">
+<link rel="stylesheet" href="/admin/admin.css?v=23">
 </head>
 <body>
 <header class="site-header">
@@ -103,13 +103,13 @@
     <nav class="tabs" aria-label="Admin sections">
       <button type="button" class="tab" data-tab="overview" aria-pressed="true">Overview</button>
       <button type="button" class="tab" data-tab="menus" aria-pressed="false">Menus</button>
-      <button type="button" class="tab" data-tab="tests" aria-pressed="false">Tests</button>
-      <button type="button" class="tab" data-tab="background" aria-pressed="false">Background</button>
-      <button type="button" class="tab" data-tab="research" aria-pressed="false">To research</button>
+      <button type="button" class="tab" data-tab="preload" aria-pressed="false">Pre-loading</button>
+      <button type="button" class="tab" data-tab="macs" aria-pressed="false">Macs</button>
       <button type="button" class="tab" data-tab="crowd" aria-pressed="false">MQ recommended</button>
       <button type="button" class="tab" data-tab="trips" aria-pressed="false">Trips</button>
       <button type="button" class="tab" data-tab="users" aria-pressed="false">Users</button>
       <button type="button" class="tab" data-tab="feedback" aria-pressed="false">Feedback</button>
+      <button type="button" class="tab" data-tab="tests" aria-pressed="false">Tests</button>
     </nav>
 
     <div id="tab-overview">
@@ -117,8 +117,10 @@
         <p class="status" id="dash-status" role="status"></p>
         <button type="button" class="link-button" id="dash-refresh">Refresh</button>
       </div>
-      <!-- Filled by admin.js: A5 switches and spending, A4 dashboard. -->
+      <!-- Filled by admin.js: P3 "Needs you", A5 switches and spending (every switch lives here), the Google line, A4 dashboard. -->
+      <div id="needs-you" hidden></div>
       <div id="costs"></div>
+      <div id="ov-google"></div>
       <div id="dashboard" class="dash"></div>
     </div>
 
@@ -137,15 +139,29 @@
       <div id="lib-detail" hidden></div>
     </div>
 
-    <!-- A8a: seeding, the Studio's free work, caps, seed areas, queue. -->
-    <div id="tab-background" hidden>
+    <!-- P3: Pre-loading (areas, chains, places the Macs couldn't read). -->
+    <div id="tab-preload" hidden>
       <div class="toolbar">
         <p class="status" id="bg-status" role="status"></p>
         <button type="button" class="link-button" id="bg-refresh">Refresh</button>
       </div>
       <div id="bg-body"></div>
+      <!-- R3 (research.js): pre-read places the Macs couldn't read, to look up by hand. -->
+      <section class="card" id="research-section">
+        <h2>Couldn't read: to research</h2>
+        <div id="rs-controls"></div>
+        <p class="status" id="rs-status" role="status"></p>
+        <div id="rs-items"></div>
+      </section>
     </div>
-
+    <!-- P3: the Macs, their nightly checks and the job queue. -->
+    <div id="tab-macs" hidden>
+      <div class="toolbar">
+        <p class="status" id="macs-status" role="status"></p>
+        <button type="button" class="link-button" id="macs-refresh">Refresh</button>
+      </div>
+      <div id="macs-body"></div>
+    </div>
     <!-- A9a: quality-gate runs compared (read-only). -->
     <div id="tab-tests" hidden>
       <details id="gate-picker" class="card gate-picker" open>
@@ -195,13 +211,6 @@
       <button type="button" class="link-button" id="fb-more" hidden>Show more</button>
     </div>
 
-    <!-- R3: pre-read places the Macs couldn't read, to look up by hand. -->
-    <div id="tab-research" hidden>
-      <div id="rs-controls"></div>
-      <p class="status" id="rs-status" role="status"></p>
-      <div id="rs-items"></div>
-    </div>
-
     <!-- C2: MQ recommended, from anonymous diner takes. -->
     <div id="tab-crowd" hidden>
       <div id="cw-overview"></div>
@@ -221,9 +230,9 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
-<script src="/admin/admin.js?v=26"></script>
+<script src="/admin/admin.js?v=27"></script>
 <script src="/admin/trips.js?v=11"></script>
-<script src="/admin/research.js?v=1"></script>
+<script src="/admin/research.js?v=2"></script>
 <script src="/admin/crowd.js?v=1"></script>
 </body>
 </html>

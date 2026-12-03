@@ -1,4 +1,4 @@
-// The admin panel's To research tab (R3). Pre-read places the Macs couldn't read, as an action
+// The admin panel's To research list (R3), on the Pre-loading tab. Pre-read places the Macs couldn't read, as an action
 // list: why each one failed, what was tried, where to look, and what to do about it (a menu link,
 // a menu file, the right website, or done without a menu). Every action is free: the Macs read.
 // Every read and change goes through admin-api (sign-in, admin list, authenticator code, audit
@@ -332,4 +332,6 @@
   }
 
   window.MQResearch = Object.freeze({ open });
+  // The panel may already show Pre-loading by the time this file loads (a fast sign-in): fill the list now.
+  if ($("tab-preload") && !$("tab-preload").hidden) open();
 })();

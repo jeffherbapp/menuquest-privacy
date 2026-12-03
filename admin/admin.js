@@ -215,7 +215,7 @@
     const queued = c.queued || {};
 
     const card = el("section", "card costs-card");
-    card.append(el("h2", null, "Spending"));
+    card.append(el("h2", null, "Switches and spending"));
 
     // Switches
     const paused = sw.paid_paused === true;
@@ -236,6 +236,9 @@
       bgOn, "On", "Off", bgOn ? "Turn off" : "Turn on…",
       () => bgOn ? setBackground(false) : turnOnBackground(),
     ));
+    const bgSwitches = el("div");
+    bgSwitches.id = "ov-bg-switches";
+    card.append(bgSwitches);
 
     // Caps
     const capBox = el("div", "caps");
@@ -243,8 +246,8 @@
       meter("Background today", caps.today_usd, Number(caps.daily_usd)),
       meter("Background this month", caps.month_usd, Number(caps.monthly_usd)),
     );
-    card.append(capBox, el("p", "note",
-      "The caps count background work and quality tests, not testers' own adds or the Home hero's Google lookups (those have their own monthly call cap on Background). Over a cap, background work waits for the next UTC day or month."));
+    card.append(capBox, capsForm(caps), el("p", "note",
+      "The caps count background work, pre-loading and quality tests, not testers' own adds or the Home hero's Google lookups (those have their own monthly call cap, below). Over a cap, background work waits for the next UTC day or month."));
 
     // Table
     const cols = [["today", "Today"], ["d7", "7 days"], ["month", "This month"], ["last_month", "Last month"]];
@@ -292,6 +295,104 @@
       "Claude and Google rows come from the cost log. “est.” rows are estimated from token counts and request counts at list prices. Days and months are UTC."));
 
     $("costs").replaceChildren(card);
+    drawBackgroundSwitches();
+  }
+
+  /** Per-day and per-month caps for background work. Raising them asks first. */
+  function capsForm(caps) {
+    const form = el("form", "caps-form");
+    const field = (labelText, value) => {
+      const wrap = el("label", "cap-field");
+      const input = el("input");
+      input.type = "number"; input.min = "0"; input.step = "0.5"; input.value = String(Number(value) || 0); input.inputMode = "decimal";
+      wrap.append(el("span", null, labelText), input);
+      return { wrap, input };
+    };
+    const daily = field("Cap per day ($)", caps.daily_usd);
+    const monthly = field("Cap per month ($)", caps.monthly_usd);
+    const save = el("button", "button small", "Save caps");
+    save.type = "submit";
+    form.append(daily.wrap, monthly.wrap, save);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const dv = Number(daily.input.value);
+      const mv = Number(monthly.input.value);
+      if (!isFinite(dv) || !isFinite(mv) || dv < 0 || mv < 0) {
+        $("dash-status").className = "status err";
+        $("dash-status").textContent = "Enter amounts of $0 or more.";
+        return;
+      }
+      const raising = dv > Number(caps.daily_usd) || mv > Number(caps.monthly_usd);
+      if (raising && !window.confirm("Raise the caps?\n\nBackground work, pre-loading and quality tests could then spend up to " +
+        usd(dv) + " a day and " + usd(mv) + " a month (now " + usd(caps.daily_usd) + " and " + usd(caps.monthly_usd) + ").")) return;
+      change("set_caps", raising ? { daily: dv, monthly: mv, confirm: true } : { daily: dv, monthly: mv });
+    });
+    return form;
+  }
+
+  // P3: the Overview's "Needs you" card. One line per thing waiting on Jeff, each a link to its tab.
+  // Hidden when nothing needs you. Every count comes from a read the tabs already use.
+  async function loadNeedsYou() {
+    const box = $("needs-you");
+    const read = async (name, body) => {
+      try {
+        const res = await callApi(name, body);
+        return res.status === 200 ? res.body : null;
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    };
+    const [queue, research, feedback] = await Promise.all([
+      read("review_queue"), read("research", {}), read("feedback", { status: "new", limit: 1, offset: 0 }),
+    ]);
+    const lines = [];
+    const plural = (n, one, many) => num(n) + " " + (n === 1 ? one : many);
+    const review = queue ? Number(queue.count) || 0 : 0;
+    if (review) lines.push([plural(review, "menu is", "menus are") + " waiting for your review.", "Menus", () => {
+      const had = $("lib-items").childElementCount;
+      lib.filter = "review"; lib.place = null;
+      showTab("menus");
+      if (had) loadLibrary();
+    }]);
+    const todo = research ? (research.places || []).filter((p) => p.reason !== "done" && p.reason !== "network").length : 0;
+    if (todo) lines.push([plural(todo, "pre-read place", "pre-read places") + " couldn't be read: to research.", "Pre-loading", () => {
+      showTab("preload");
+      $("research-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    }]);
+    const fresh = feedback && feedback.counts ? Number(feedback.counts.new) || 0 : 0;
+    if (fresh) lines.push([plural(fresh, "new piece", "new pieces") + " of feedback.", "Feedback", () => showTab("feedback")]);
+    for (const w of (bg.studio && bg.studio.workers) || []) {
+      if (w.enabled && !w.online && !(w.quiet && w.quiet.now)) lines.push([w.name + " is offline: it's switched on but not checking in.", "Macs", () => showTab("macs")]);
+    }
+    const caps = (costs && costs.caps) || {};
+    const near = (spent, cap) => Number(cap) > 0 && Number(spent) >= 0.8 * Number(cap);
+    if (near(caps.today_usd, caps.daily_usd)) lines.push(["Background spending is at " + usd(caps.today_usd) + " of today's " + usd(caps.daily_usd) + " cap.", null, null]);
+    if (near(caps.month_usd, caps.monthly_usd)) lines.push(["Background spending is at " + usd(caps.month_usd) + " of this month's " + usd(caps.monthly_usd) + " cap.", null, null]);
+
+    if (!lines.length) {
+      box.replaceChildren();
+      box.hidden = true;
+      return;
+    }
+    const card = el("section", "card needs-you");
+    card.append(el("h2", null, "Needs you"));
+    const ul = el("ul", "plain-list needs-list");
+    for (const [text, tab, go] of lines) {
+      const li = el("li", null, text + " ");
+      if (go) li.append(button("Open " + tab, "link-button", go));
+      ul.append(li);
+    }
+    card.append(ul);
+    box.replaceChildren(card);
+    box.hidden = false;
+  }
+
+  /** Overview: switches and spending, the Google line, the numbers, then what needs you. */
+  async function loadOverview() {
+    await Promise.all([loadCosts(), loadBackground()]);
+    await loadDashboard();
+    await loadNeedsYou();
   }
 
   async function loadCosts() {
@@ -327,7 +428,8 @@
       $("dash-status").textContent = "Couldn't reach the server. Nothing changed.";
       return;
     }
-    await loadCosts();
+    await Promise.all([loadCosts(), loadBackground()]);
+    $("dash-status").textContent = "Saved.";
   }
 
   function turnOnBackground() {
@@ -429,15 +531,21 @@
     $("lib-status").textContent = text || "";
   }
 
+  // P3 (2026-12-03): Background became Pre-loading + Macs, and To research moved into Pre-loading.
+  const OLD_TABS = { background: "preload", research: "preload" };
+  const TABS = ["overview", "menus", "preload", "macs", "crowd", "trips", "users", "feedback", "tests"];
+
   function showTab(name) {
+    name = OLD_TABS[name] || name;
+    if (!TABS.includes(name)) name = "overview";
     for (const b of document.querySelectorAll(".tab")) b.setAttribute("aria-pressed", String(b.dataset.tab === name));
     $("tab-overview").hidden = name !== "overview";
     $("tab-menus").hidden = name !== "menus";
     $("tab-tests").hidden = name !== "tests";
-    $("tab-background").hidden = name !== "background";
-    if (name === "background" && !bg.loaded) loadBackground();
-    $("tab-research").hidden = name !== "research";
-    if (name === "research" && window.MQResearch) window.MQResearch.open();
+    $("tab-preload").hidden = name !== "preload";
+    $("tab-macs").hidden = name !== "macs";
+    if ((name === "preload" || name === "macs") && !bg.loaded) loadBackground();
+    if (name === "preload" && window.MQResearch) window.MQResearch.open();
     $("tab-crowd").hidden = name !== "crowd";
     if (name === "crowd" && window.MQCrowd) window.MQCrowd.open();
     $("tab-trips").hidden = name !== "trips";
@@ -1180,14 +1288,22 @@
 
   const bg = { data: null, loaded: false, studio: null, checks: null };
 
+  /** Background messages show on the tab in view: Pre-loading, Macs, or Overview. */
   function bgSay(text, isError) {
-    $("bg-status").className = "status" + (isError ? " err" : "");
-    $("bg-status").textContent = text || "";
+    const id = !$("tab-macs").hidden ? "macs-status" : !$("tab-preload").hidden ? "bg-status" : "dash-status";
+    $(id).className = "status" + (isError ? " err" : "");
+    $(id).textContent = text || "";
   }
 
-  async function loadBackground() {
+  function loadBackground() {
     bg.loaded = true;
-    bgSay("Loading…");
+    if (!bg.pending) bg.pending = fetchBackground().finally(() => { bg.pending = null; });
+    return bg.pending;
+  }
+
+  async function fetchBackground() {
+    const quiet = !$("tab-overview").hidden;
+    if (!quiet) bgSay("Loading…");
     try {
       const [res, studio, checks, reads, chains, loading, quality, towns] = await Promise.all([callApi("background"), callApi("studio"), callApi("checks"), callApi("studio_reads"), callApi("chains"), callApi("area_loading"), callApi("quality"), callApi("town_list")]);
       if (res.status === 401 || studio.status === 401) return route();
@@ -1201,7 +1317,7 @@
       bg.loading = loading.status === 200 ? loading.body : null;
       bg.quality = quality.status === 200 ? quality.body : null;
       bg.towns = towns.status === 200 ? towns.body : null;
-      bgSay("");
+      if (!quiet) bgSay("");
       renderBackground();
     } catch (e) {
       console.error(e);
@@ -1285,7 +1401,7 @@
       num(ids.mismatch_removed) + "."));
     card.append(el("p", "muted",
       "Approved chains: " + num(ch.national) + " national (never the hero), " + num(ch.regional) + " regional, " + num(ch.local) +
-      " local · " + num(ch.set_by_jeff) + " set by you, the rest suggested. Change them in Chains below."));
+      " local · " + num(ch.set_by_jeff) + " set by you, the rest suggested. Change them under Chains on Pre-loading."));
 
     // Settings
     const form = el("form", "caps-form");
@@ -1389,8 +1505,12 @@
     }
     const failed = el("td");
     if (f.failed > 0) {
-      failed.append(button(num(f.failed), null, () => { showTab("research"); if (window.MQResearch) window.MQResearch.open(f.id); }));
-      failed.title = "Open in To research";
+      failed.append(button(num(f.failed), null, () => {
+        showTab("preload");
+        if (window.MQResearch) window.MQResearch.open(f.id);
+        $("research-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      }));
+      failed.title = "Open in the to-research list";
     } else failed.textContent = "0";
 
     const actions = el("td", "area-actions");
@@ -1572,92 +1692,43 @@
     return card;
   }
 
+  // P3: job reasons and kinds in plain words (the server's own name shows for anything new).
+  const REASON_NAMES = {
+    seed: "Pre-read", seed_area: "Area pre-read", user_add: "Added by a tester", user_link: "Menu link from a tester",
+    nearby: "Near a tester", neighbor: "Next door to a tester's", nightly: "Nightly re-read", retry: "Retry",
+    eval: "Quality test", quality: "Quality test", trip: "Trip",
+  };
+  const KIND_NAMES = {
+    "fetch-menu": "Find the menu", "parse-menu": "Read the menu", "tag-dishes": "Tag dishes", places: "Find places",
+    "parse-receipt": "Read a receipt", import: "Import places", towns: "Town list",
+  };
+
+  /** Draws the background data in three places: Pre-loading, Macs, and the Overview's switches and Google line. */
   function renderBackground() {
     const d = bg.data || {};
-    const sw = d.switches || {};
-    const caps = d.caps || {};
-    const parts = [];
 
-    // Switches
-    const s = el("section", "card costs-card");
-    s.append(el("h2", null, "Switches"));
-    const bgLine = el("p", "muted", "Background work is " + (sw.background_on ? "on" : "off") +
-      (sw.paid_paused ? " and all paid lookups are paused" : "") + ". Change those on Overview.");
-    s.append(bgLine);
-    const seedingOn = sw.seeding_on === true;
-    s.append(switchRow(
-      "Pre-loading",
-      "Lets the Studio find and read menus for the places you imported from Overture, before anyone adds them. Google is never asked. " +
-        "Needs background work on too" + (seedingOn && !sw.background_on ? ": it's off, so pre-loading is waiting." : "."),
-      seedingOn, "On", "Off", seedingOn ? "Turn off" : "Turn on…",
-      () => seedingOn ? bgChange("set_seeding", { on: false }, "Pre-loading is off.") : turnOnSeeding(),
-    ));
-    const freeOn = sw.studio_free_on === true;
-    s.append(switchRow(
-      "Free work on the Macs",
-      "The Macs find menu links, read menus and import places, with no paid calls, even with everything else off. " +
-        ((d.studio || []).length ? (d.studio || []).map((m) => m.name + (m.enabled ? "" : " (off)")).join(" and ") : "No Mac registered.") +
-        " · " + num(d.waiting_free) + " free job" + (d.waiting_free === 1 ? "" : "s") + " waiting.",
-      freeOn, "On", "Off", freeOn ? "Turn off" : "Turn on",
-      () => bgChange("set_studio_free", { on: !freeOn }, freeOn ? "Free work on the Macs is off." : "Free work on the Macs is on."),
-    ));
-    parts.push(s);
+    // Pre-loading: areas, chains (the To research list sits below these, drawn by research.js).
+    const preload = [areasCard()];
+    if (bg.chains) preload.push(chainsCard(bg.chains));
+    $("bg-body").replaceChildren(...preload);
+    drawTownResults();
 
-    // A9b: the Macs
-    if (bg.studio) parts.push(studioCard(bg.studio));
-    // A10: nightly checks
-    if (bg.checks) parts.push(checksCard(bg.checks));
-    // S4: one-time clean-up of the Studio's old saved pages.
-    parts.push(snapshotNamesCard());
-
-    // Caps
-    const c = el("section", "card costs-card");
-    c.append(el("h2", null, "Spending caps"));
-    c.append(el("p", "muted", "Background work, pre-loading and quality tests stop at these (UTC days and months). Testers' own adds don't count. " +
-      "So far: " + usd(caps.today_usd) + " today, " + usd(caps.month_usd) + " this month."));
-    const form = el("form", "caps-form");
-    const field = (labelText, value) => {
-      const wrap = el("label", "cap-field");
-      const input = el("input");
-      input.type = "number"; input.min = "0"; input.step = "0.5"; input.value = String(Number(value) || 0); input.inputMode = "decimal";
-      wrap.append(el("span", null, labelText), input);
-      return { wrap, input };
-    };
-    const daily = field("Per day ($)", caps.daily_usd);
-    const monthly = field("Per month ($)", caps.monthly_usd);
-    const save = el("button", "button small", "Save caps");
-    save.type = "submit";
-    form.append(daily.wrap, monthly.wrap, save);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const dv = Number(daily.input.value);
-      const mv = Number(monthly.input.value);
-      if (!isFinite(dv) || !isFinite(mv) || dv < 0 || mv < 0) return bgSay("Enter amounts of $0 or more.", true);
-      const raising = dv > Number(caps.daily_usd) || mv > Number(caps.monthly_usd);
-      if (raising && !window.confirm("Raise the caps?\n\nBackground work, pre-loading and quality tests could then spend up to " +
-        usd(dv) + " a day and " + usd(mv) + " a month (now " + usd(caps.daily_usd) + " and " + usd(caps.monthly_usd) + ").")) return;
-      bgChange("set_caps", raising ? { daily: dv, monthly: mv, confirm: true } : { daily: dv, monthly: mv }, "Caps saved.");
-    });
-    c.append(form);
-    parts.push(c);
-
-    // Areas (P2)
-    parts.push(areasCard());
-    if (bg.quality) parts.push(googleQualityCard(bg.quality));
-    if (bg.chains) parts.push(chainsCard(bg.chains));
-
-    // Queue
+    // Macs: each Mac, nightly checks, and the job queue.
+    const macs = [];
+    if (bg.studio) macs.push(studioCard(bg.studio));
+    if (bg.checks) macs.push(checksCard(bg.checks));
     const q = el("section", "card costs-card");
-    q.append(el("h2", null, "Queue"));
+    q.append(el("h2", null, "Queue"), el("p", "muted", "Jobs waiting or done, by why they were asked for. Studio jobs run on the Macs; cloud jobs on the server."));
     const qt = el("table", "periods money");
     const qh = el("tr");
-    for (const h of ["Reason", "Kind", "Where", "Status", "Jobs"]) qh.append(el("th", null, h));
+    for (const h of ["Why", "Job", "Where", "Status", "Jobs"]) qh.append(el("th", null, h));
     const qthead = el("thead");
     qthead.append(qh);
     const qbody = el("tbody");
     for (const r of d.queue || []) {
       const tr = el("tr");
-      tr.append(el("th", null, r.reason), el("td", null, r.kind), el("td", null, r.executor === "mac" ? "Studio" : "cloud"),
+      tr.append(el("th", null, REASON_NAMES[r.reason] || r.reason), el("td", null, KIND_NAMES[r.kind] || r.kind),
+        el("td", null, r.executor === "mac" ? "Studio" : "cloud"),
         el("td", (r.status === "failed" || r.status === "dead") ? "bad" : null, r.status), el("td", null, num(r.count)));
       qbody.append(tr);
     }
@@ -1676,30 +1747,68 @@
     else {
       const ul = el("ul", "plain-list");
       for (const f of fails) {
-        ul.append(el("li", null, when(f.at) + " · " + f.reason + " " + f.kind + " · " + f.status + " after " + f.attempts +
-          " tr" + (f.attempts === 1 ? "y" : "ies") + (f.error ? " · " + f.error : "")));
+        ul.append(el("li", null, when(f.at) + " · " + (REASON_NAMES[f.reason] || f.reason) + " · " + (KIND_NAMES[f.kind] || f.kind) + " · " +
+          f.status + " after " + f.attempts + " tr" + (f.attempts === 1 ? "y" : "ies") + (f.error ? " · " + f.error : "")));
       }
       q.append(ul);
     }
-    parts.push(q);
+    macs.push(q);
+    $("macs-body").replaceChildren(...macs);
 
-    $("bg-body").replaceChildren(...parts);
-    drawTownResults();
+    // Overview: the background switches (in the Switches and spending card) and the Google line.
+    drawBackgroundSwitches();
+    $("ov-google").replaceChildren(...(bg.quality ? [googleQualityCard(bg.quality)] : []));
+  }
+
+  /** The Overview's background switches. Drawn into the Switches and spending card once both have loaded. */
+  function drawBackgroundSwitches() {
+    const box = $("ov-bg-switches");
+    if (!box || !bg.data) return;
+    const d = bg.data;
+    const sw = d.switches || {};
+    const rows = [];
+    const seedingOn = sw.seeding_on === true;
+    rows.push(switchRow(
+      "Pre-loading",
+      "The Studio finds and reads menus for the areas on Pre-loading, before anyone adds them. Google is never asked. " +
+        "Needs background work on too" + (seedingOn && !sw.background_on ? ": it's off, so pre-loading is waiting." : "."),
+      seedingOn, "On", "Off", seedingOn ? "Turn off" : "Turn on…",
+      () => seedingOn ? bgChange("set_seeding", { on: false }, "Pre-loading is off.") : turnOnSeeding(),
+    ));
+    const freeOn = sw.studio_free_on === true;
+    rows.push(switchRow(
+      "Free work on the Macs",
+      "The Macs find menu links, read menus and import places, with no paid calls, even with everything else off. " +
+        ((d.studio || []).length ? (d.studio || []).map((m) => m.name + (m.enabled ? "" : " (off)")).join(" and ") : "No Mac registered.") +
+        " · " + num(d.waiting_free) + " free job" + (d.waiting_free === 1 ? "" : "s") + " waiting.",
+      freeOn, "On", "Off", freeOn ? "Turn off" : "Turn on",
+      () => bgChange("set_studio_free", { on: !freeOn }, freeOn ? "Free work on the Macs is off." : "Free work on the Macs is on."),
+    ));
+    if (bg.checks) rows.push(checksSwitch(bg.checks));
+    box.replaceChildren(...rows);
   }
 
   // A10: the Nightly checks card.
-  function checksCard(c) {
-    const card = el("section", "card costs-card");
-    card.append(el("h2", null, "Nightly checks"));
+  /** The nightly checks switch, shown on Overview with the other switches. */
+  function checksSwitch(c) {
     const sw = c.switches || {};
     const on = sw.checks_free_on === true;
-    card.append(switchRow(
+    return switchRow(
       "Nightly checks (free)",
       "Each night at 3 am Central (09:00 UTC), saved menu links that are due are fetched and compared with the last copy: no Claude, no Google. " +
         "If a menu changed, its re-read (Claude) still waits for background work" + (sw.background_on ? " (on)." : ", which is off."),
       on || sw.background_on, on ? "On" : "On with background", "Off", on ? "Turn off" : "Turn on",
       () => bgChange("set_checks_free", { on: !on }, on ? "Free nightly checks are off." : "Free nightly checks are on."),
-    ));
+    );
+  }
+
+  function checksCard(c) {
+    const card = el("section", "card costs-card");
+    card.append(el("h2", null, "Nightly checks"));
+    const sw = c.switches || {};
+    const on = sw.checks_free_on === true;
+    card.append(el("p", "muted", "Each night at 3 am Central (09:00 UTC), saved menu links that are due are checked for changes. " +
+      (on || sw.background_on ? "On." : "Off: turn it on from Overview.")));
     const links = c.links || {};
     card.append(el("p", "muted", num(links.active) + " saved links · " + num(links.due) + " due now · " + num(links.changed) + " changed · " +
       num(links.failing) + " failing · last checked " + (links.last_checked_at ? when(links.last_checked_at) : "never") +
@@ -2033,48 +2142,6 @@
     return card;
   }
 
-  // S4 (Google data audit): the Studio's old saved pages carry the name they were read with, usually
-  // Google's. One-time and free (Storage only): each call checks 200, until none are left.
-  function snapshotNamesCard() {
-    const card = el("section", "card costs-card");
-    card.append(el("h2", null, "Studio saved pages"),
-      el("p", "muted", "One-time clean-up: old saved pages carry the restaurant name they were read with (usually Google's). " +
-        "This gives them our own name, or none. Free: no Google, no Claude. Safe to run again."));
-    const st = el("p", "status", "");
-    st.setAttribute("role", "status");
-    const go = button("Remove old names…", "button small", async () => {
-      if (!window.confirm("Give the Studio's old saved pages our own restaurant names?\n\nFree. It works through them 200 at a time and can take a minute.")) return;
-      go.disabled = true;
-      let total = 0, unreadable = 0;
-      try {
-        for (let i = 0; i < 200; i++) {
-          st.className = "status"; st.textContent = "Working… " + num(total) + " changed so far.";
-          const res = await callApi("strip_snapshot_names", {});
-          if (res.status === 401) return route();
-          if (res.status !== 200) {
-            const m = res.body && res.body.error && res.body.error.message;
-            st.className = "status err"; st.textContent = m || "That didn't work (" + res.status + ").";
-            return;
-          }
-          total += Number(res.body.rewritten || 0);
-          unreadable += Number(res.body.unreadable || 0);
-          if (!res.body.left || !res.body.checked) {
-            st.textContent = "Done. " + num(total) + " saved pages changed" + (unreadable ? ", " + num(unreadable) + " couldn't be read" : "") + ".";
-            return;
-          }
-        }
-        st.textContent = "Stopped after a while: run it again to finish (" + num(total) + " changed so far).";
-      } catch (e) {
-        console.error(e);
-        st.className = "status err"; st.textContent = "Couldn't reach the server. Run it again to continue.";
-      } finally {
-        go.disabled = false;
-      }
-    });
-    card.append(go, st);
-    return card;
-  }
-
   function turnOnSeeding() {
     const d = bg.data || {};
     const caps = d.caps || {};
@@ -2092,7 +2159,11 @@
 
   const users = { loaded: false, filter: "active7", query: "", items: [], total: 0, id: null };
   const KIND = { anonymous: "Anonymous install", apple: "Sign in with Apple", email: "Email", other: "Other" };
-  const FEATURE_NAMES = { trip_mode: "Trip Mode", table_sharing: "Invite to my table", receipt_scan: "Receipt Scan" };
+  const FEATURE_NAMES = {
+    trip_mode: "Trip Mode", table_sharing: "Invite to my table", receipt_scan: "Receipt Scan",
+    dish_takes: "Dish takes (Good / Not for me)", google_quality: "Home hero Google line", app_place_ids: "Our own place ids",
+    allergen_checks: "Allergen checks",
+  };
 
   function usersSay(text, isError) {
     $("users-status").className = "status" + (isError ? " err" : "");
@@ -2480,10 +2551,10 @@
         $("who").textContent = String(res.body.email || res.body.userId || "");
         show("panel");
         let tab = "overview";
-        try { tab = ["menus", "tests", "background", "trips", "users", "feedback", "crowd"].includes(sessionStorage.getItem("menuquest-admin-tab")) ? sessionStorage.getItem("menuquest-admin-tab") : "overview"; } catch (_) { /* fine */ }
+        try { tab = sessionStorage.getItem("menuquest-admin-tab") || "overview"; } catch (_) { /* fine */ }
         showTab(tab);
-        await loadCosts();
-        return await loadDashboard();
+        await loadOverview();
+        return;
       }
       if (res.status === 401) {
         await db.auth.signOut({ scope: "local" });
@@ -2609,6 +2680,7 @@
   });
   $("gate-place-select").addEventListener("change", (e) => loadGateMenu(e.target.value));
   $("bg-refresh").addEventListener("click", () => loadBackground());
+  $("macs-refresh").addEventListener("click", () => loadBackground());
   $("users-search").addEventListener("submit", (e) => {
     e.preventDefault();
     users.query = $("users-query").value.trim().slice(0, 200);
@@ -2617,10 +2689,7 @@
   });
   $("users-more").addEventListener("click", () => loadUsers(true));
   $("fb-more").addEventListener("click", () => loadFeedback(true));
-  $("dash-refresh").addEventListener("click", async () => {
-    await loadCosts();
-    await loadDashboard();
-  });
+  $("dash-refresh").addEventListener("click", () => loadOverview());
 
   // The email link signs in through the URL (route() waits for that); tidy it away once read.
   db.auth.onAuthStateChange((event) => {
