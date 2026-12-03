@@ -438,6 +438,8 @@
     if (name === "background" && !bg.loaded) loadBackground();
     $("tab-research").hidden = name !== "research";
     if (name === "research" && window.MQResearch) window.MQResearch.open();
+    $("tab-crowd").hidden = name !== "crowd";
+    if (name === "crowd" && window.MQCrowd) window.MQCrowd.open();
     $("tab-trips").hidden = name !== "trips";
     $("tab-users").hidden = name !== "users";
     $("tab-feedback").hidden = name !== "feedback";
@@ -2364,7 +2366,7 @@
         $("who").textContent = String(res.body.email || res.body.userId || "");
         show("panel");
         let tab = "overview";
-        try { tab = ["menus", "tests", "background", "trips", "users", "feedback"].includes(sessionStorage.getItem("menuquest-admin-tab")) ? sessionStorage.getItem("menuquest-admin-tab") : "overview"; } catch (_) { /* fine */ }
+        try { tab = ["menus", "tests", "background", "trips", "users", "feedback", "crowd"].includes(sessionStorage.getItem("menuquest-admin-tab")) ? sessionStorage.getItem("menuquest-admin-tab") : "overview"; } catch (_) { /* fine */ }
         showTab(tab);
         await loadCosts();
         return await loadDashboard();
