@@ -324,3 +324,11 @@
 .areas-table td.area-actions { padding-left: 12px; font-size: 14px; line-height: 1.6; min-width: 200px; }
 .areas-table td.area-actions .link-button { padding: 2px 0; font-size: 14px; }
 .link-button.danger { color: var(--accent); text-decoration: underline; }
+
+/* P3: the Overview's Needs you card, and the background switches inside Switches and spending. */
+.needs-you { border-color: var(--accent); }
+.needs-you h2 { margin-top: 0; }
+.needs-list li { font-size: 15px; padding: 4px 0; }
+.needs-list .link-button { padding: 0 0 0 4px; }
+#ov-bg-switches:empty { display: none; }
+#research-section { scroll-margin-top: 16px; }
