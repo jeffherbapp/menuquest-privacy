@@ -297,3 +297,16 @@
 .card details.chains-fold > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .card details.chains-fold[open] > summary { margin-bottom: 8px; }
 .card details.chains-fold td select { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 6px 8px; max-width: 220px; }
+
+/* C2: MQ recommended. */
+.cw-search { display: flex; gap: 8px; margin: 12px 0 10px; }
+.cw-search input { flex: 1; min-width: 0; font: 16px var(--sans); padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: var(--ink); }
+.cw-table { min-width: 560px; }
+.cw-table th, .cw-table td { text-align: left; padding-right: 10px; vertical-align: top; }
+.cw-table thead th { white-space: nowrap; }
+.cw-name { display: block; text-align: left; font-weight: 600; font-size: 15px; }
+.cw-key { display: block; font-size: 12px; }
+.cw-tags { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.cw-place h2 { margin: 6px 0 2px; }
+.cw-place h3 { font-size: 17px; margin: 22px 0 6px; }
+.cw-verdict { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; color: var(--ink); }
