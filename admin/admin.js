@@ -1610,6 +1610,29 @@
     else bgChange("add_area", { townId: t.id }, t.label + " added. The Macs import it on their next check, then pre-read its menus.");
   }
 
+  // Who is reading the areas' waiting pre-reads. They are free Studio work (the website came from
+  // Overture), so they run with paid Pre-loading off as long as "Free work on the Macs" is on and a
+  // Mac is checking in. Only say they're stuck when they really are.
+  function preReadLine(waiting) {
+    if (!(waiting > 0)) return null;
+    const sw = (bg.data && bg.data.switches) || {};
+    if (sw.background_on && sw.seeding_on) return null;
+    const goTo = (text, label, tab) => {
+      const p = el("p", "status err", text + " ");
+      p.append(button(label, null, () => showTab(tab)));
+      return p;
+    };
+    if (sw.studio_free_on !== true) return goTo("Pre-reads are waiting: Free work on the Macs is off.", "Open Overview", "overview");
+    if (!bg.studio) return null;  // the Macs didn't load: don't guess
+    const macs = (bg.studio.workers || []).filter((w) => w.enabled);
+    const quiet = (w) => !!(w.quiet && w.quiet.now);
+    if (macs.some((w) => w.online && !quiet(w))) {
+      return el("p", "muted", "The Studio is pre-reading these for free. Paid pre-loading is off, so none of this costs money.");
+    }
+    if (macs.some(quiet)) return el("p", "muted", "Paused for the Studio's quiet hours; it picks up after.");
+    return goTo("Pre-reads are waiting: the Studio is offline.", "Open Macs", "macs");
+  }
+
   function areasCard() {
     const card = el("section", "card costs-card");
     card.append(el("h2", null, "Areas"));
@@ -1621,10 +1644,8 @@
       card.append(el("p", "muted", num(areas.length) + " area" + (areas.length === 1 ? "" : "s") + " · " + num(sum("imported")) + " places imported · " +
         num(sum("read")) + " menus read · " + num(sum("waiting")) + " waiting."));
     }
-    const sw = (bg.data && bg.data.switches) || {};
-    if (sum("waiting") > 0 && (!sw.background_on || !sw.seeding_on)) {
-      card.append(el("p", "status err", "Pre-reads are waiting: " + (!sw.background_on ? "Background work" : "Pre-loading") + " is off."));
-    }
+    const line = preReadLine(sum("waiting"));
+    if (line) card.append(line);
 
     // Add (or pick the town for an old area)
     const tl = bg.towns || {};
