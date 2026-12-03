@@ -1515,9 +1515,17 @@
       add.append(line);
     }
     if (!tl.towns) {
-      add.append(el("p", "muted", tl.error ? "The town list failed: " + tl.error :
-        tl.started_at ? "The Macs are making the town list (a few minutes)…" :
-        "The town list isn't here yet. The Macs make it on their next check (free, from Overture)."));
+      // A list takes about 2 minutes. Past 10, the Mac was probably restarted mid-run: offer Try again.
+      const started = tl.started_at ? Date.parse(tl.started_at) : NaN;
+      const stuck = !tl.finished_at && isFinite(started) && Date.now() - started > 10 * 60 * 1000;
+      const line = el("p", "muted", tl.error ? "The town list failed: " + tl.error + " " :
+        stuck ? "The town list started " + when(tl.started_at) + " but hasn't finished (a Mac may have restarted). " :
+        tl.started_at && !tl.finished_at ? "The Macs are making the town list (a few minutes)… " :
+        "The town list isn't here yet. The Macs make it on their next check (free, from Overture). ");
+      if (tl.error || stuck || !tl.requested_at || tl.finished_at) {
+        line.append(button("Try again", null, () => bgChange("refresh_towns", {}, "Asked again. A Mac makes the town list on its next check (about 2 minutes).")));
+      }
+      add.append(line);
     } else {
       const input = el("input");
       input.id = "area-town-search";
