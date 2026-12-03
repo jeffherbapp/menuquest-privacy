@@ -106,6 +106,7 @@
       <button type="button" class="tab" data-tab="tests" aria-pressed="false">Tests</button>
       <button type="button" class="tab" data-tab="background" aria-pressed="false">Background</button>
       <button type="button" class="tab" data-tab="research" aria-pressed="false">To research</button>
+      <button type="button" class="tab" data-tab="crowd" aria-pressed="false">MQ recommended</button>
       <button type="button" class="tab" data-tab="trips" aria-pressed="false">Trips</button>
       <button type="button" class="tab" data-tab="users" aria-pressed="false">Users</button>
       <button type="button" class="tab" data-tab="feedback" aria-pressed="false">Feedback</button>
@@ -201,6 +202,15 @@
       <div id="rs-items"></div>
     </div>
 
+    <!-- C2: MQ recommended, from anonymous diner takes. -->
+    <div id="tab-crowd" hidden>
+      <div id="cw-overview"></div>
+      <div id="cw-controls"></div>
+      <p class="status" id="cw-status" role="status"></p>
+      <div id="cw-list"></div>
+      <div id="cw-detail" hidden></div>
+    </div>
+
     <div id="tab-trips" hidden>
       <p class="status" id="trip-status" role="status"></p>
       <div id="trip-access"></div>
@@ -214,5 +224,6 @@
 <script src="/admin/admin.js?v=25"></script>
 <script src="/admin/trips.js?v=11"></script>
 <script src="/admin/research.js?v=1"></script>
+<script src="/admin/crowd.js?v=1"></script>
 </body>
 </html>
