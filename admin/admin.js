@@ -2182,7 +2182,7 @@
   const KIND = { anonymous: "Anonymous install", apple: "Sign in with Apple", email: "Email", other: "Other" };
   const FEATURE_NAMES = {
     trip_mode: "Trip Mode", table_sharing: "Invite to my table", receipt_scan: "Receipt Scan",
-    dish_takes: "Dish takes (Good / Not for me)", google_quality: "Home hero Google line", app_place_ids: "Our own place ids",
+    dish_takes: "Dish takes (Good / Not for me)", crowd_takes: "MQ recommended sharing", google_quality: "Home hero Google line", app_place_ids: "Our own place ids",
     allergen_checks: "Allergen checks",
   };
 

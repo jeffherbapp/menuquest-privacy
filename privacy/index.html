@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MenuQuest Privacy Policy</title>
-<meta name="description" content="How MenuQuest handles your data: no ads, no tracking, and your ratings and notes stay on your phone.">
+<meta name="description" content="How MenuQuest handles your data: no ads, no tracking, and your takes and notes stay on your phone unless you choose to share takes anonymously.">
 <meta name="theme-color" content="#faf5ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171311" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/favicon.png">
@@ -25,10 +25,11 @@
 
 <main class="narrow page">
 <h1>MenuQuest Privacy Policy</h1>
-<p class="date">Effective December 1, 2026</p>
+<p class="date">Effective December 3, 2026</p>
 
 <p class="summary"><strong>The short version:</strong> MenuQuest has no ads or tracking, and signing in is optional.
-Your restaurants, ratings, notes, trips and reservations stay on your device and in your own iCloud.
+Your restaurants, takes, favorites, notes, trips and reservations stay on your device and in your own iCloud,
+unless you choose to share your takes anonymously for <a href="#mq-recommended">MQ recommended</a>.
 A few things leave your device to make features work: menu photos you choose to scan
 (passed to Anthropic to read the menu), the text of a hard-to-read receipt if you ask for
 help reading it (never the photo, and never prices or payment details), and restaurant searches and, if you allow it, your
@@ -38,7 +39,8 @@ your identity.</p>
 
 <h2>What stays on your device</h2>
 <p>Everything you create in MenuQuest — restaurants, menus, the dishes you've tried and the
-dates you had them, ratings, notes, quest progress, and saved menu photos — is stored on
+dates you had them, your takes (Good or Not for me; star ratings in older versions),
+favorites, notes, quest progress, and saved menu photos — is stored on
 your device. MenuQuest keeps only the date of each meal, never the time or where you were. If iCloud is turned on
 for MenuQuest, the same data syncs through your private iCloud database so it's backed up
 and available on your other devices. That data is stored by Apple under
@@ -53,7 +55,7 @@ any lines you keep with the visit to match to the menu later, and a short code m
 receipt's date and items so MenuQuest can tell you if you scan the same receipt twice.</p>
 
 <p>The same goes for your taste answers: the taste quiz, the allergies and diet you choose,
-foods you'll never order, and what you tell MenuQuest about dishes you rated. They're used on
+foods you'll never order, and what you tell MenuQuest about why you liked a dish or didn't. They're used on
 your device to pick dishes and flag ones that may not suit you, and sync through your private
 iCloud so they follow you to a new device. They're never sent to MenuQuest's server or to any
 AI service. You can change or reset them any time in Settings → Your tastes.</p>
@@ -108,13 +110,13 @@ searches, location, or trip destinations (except trips and tables you choose to 
         <td>When Home shows a top pick, to show the restaurant's public Google rating and a link to it in Google Maps. Your location isn't sent. If MenuQuest doesn't know the restaurant's Google Place ID yet, the server finds it from MenuQuest's own name and map pin for the restaurant, and may keep that ID with the restaurant, never with you. Ratings and review counts aren't stored, on the server or on your iPhone: each one is fetched fresh, and the app forgets it when you close it. Opening the Google Maps link is covered by <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</td></tr>
     <tr><td>The menu you scanned: section and dish names, descriptions, prices, and dish tags</td>
         <td>MenuQuest's server (Supabase)</td>
-        <td>After you scan a verified restaurant's menu, so the next person who adds that restaurant gets the menu ready-made. Stored with the restaurant's Google Place ID and your random app ID (so bad uploads can be removed). Never includes your photos, ratings, notes, or which dishes you've tried, and isn't shown to other users with anything that identifies you.</td></tr>
+        <td>After you scan a verified restaurant's menu, so the next person who adds that restaurant gets the menu ready-made. Stored with the restaurant's Google Place ID and your random app ID (so bad uploads can be removed). Never includes your photos, takes, notes, or which dishes you've tried, and isn't shown to other users with anything that identifies you.</td></tr>
     <tr><td>Menu problem reports (the reason you pick and an optional note)</td>
         <td>MenuQuest's server (Supabase)</td>
         <td>Only if you report a problem with a shared menu, to fix or hide bad menus. Stored with your random app ID so each person counts once.</td></tr>
     <tr><td>Feedback you send (your message, the app version, iOS version and iPhone model), and your account's email if you ask for a reply</td>
         <td>MenuQuest's server (Supabase)</td>
-        <td>Only if you use Settings › Send feedback, so we can read it and fix what you found. Stored with your random app ID. Your account's email is kept with it only if you turn on “You can email me back” while signed in with Apple or email; you never type an address in. No photos, ratings or notes are sent with it.</td></tr>
+        <td>Only if you use Settings › Send feedback, so we can read it and fix what you found. Stored with your random app ID. Your account's email is kept with it only if you turn on “You can email me back” while signed in with Apple or email; you never type an address in. No photos, takes or notes are sent with it.</td></tr>
     <tr><td>Trip destination and restaurant searches</td>
         <td>Apple Maps (on your iPhone)</td>
         <td>When you choose a trip's destination or look for a restaurant to plan for a meal. This goes to Apple under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>. When you plan a meal at a restaurant you haven't added yet, its name and location are sent to Google, through MenuQuest's server, to confirm it, as when you add a restaurant.</td></tr>
@@ -123,7 +125,10 @@ searches, location, or trip destinations (except trips and tables you choose to 
         <td>When you open a trip, to check whether MenuQuest has must-go restaurants and local specialties for that city and download them, with their menus, so they work offline. Not saved. Your dates, meal plans, reservations and notes aren't sent.</td></tr>
     <tr><td>Names and descriptions of dishes on a restaurant's current menu</td>
         <td>MenuQuest's server → Anthropic (Claude API)</td>
-        <td>When you open a restaurant whose menu was saved before MenuQuest started describing dishes, to describe its dishes (cuisine, cooking style, flavors). The whole current menu is sent, so it doesn't reveal which dishes you've tried. Your ratings, notes and history are not sent; recommendations, quests and points are worked out on your device.</td></tr>
+        <td>When you open a restaurant whose menu was saved before MenuQuest started describing dishes, to describe its dishes (cuisine, cooking style, flavors). The whole current menu is sent, so it doesn't reveal which dishes you've tried. Your takes, notes and history are not sent; recommendations, quests and points are worked out on your device.</td></tr>
+    <tr><td>Only if you turn on sharing: your takes and favorites (restaurant, dish name, Good / Not for me / favorite, and the month), with a random contributor code</td>
+        <td>MenuQuest's server (Supabase)</td>
+        <td>To mark dishes and restaurants MQ recommended for everyone. Off unless you choose to share. Never your notes, photos, account or app ID. See <a href="#mq-recommended">MQ recommended</a>.</td></tr>
     <tr><td>A random app ID, and how many scans, lookups and Google rating lookups you made today</td>
         <td>MenuQuest's server (Supabase)</td>
         <td>The first time you scan or look up a restaurant, the app gets a random ID with no name, email, or other details attached. The server counts uses per day to keep the service fair and affordable. The counts are only used for that.</td></tr>
@@ -136,8 +141,10 @@ data under its own terms:
 <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> and
 <a href="https://policies.google.com/privacy">Google's privacy policy</a>; MenuQuest's
 server runs on Supabase (<a href="https://supabase.com/privacy">Supabase's privacy policy</a>).
-Your photos, ratings, and restaurant and dish notes are never shared with other users, and
-your ratings and those notes never leave your device except through your own iCloud.</p>
+Your photos, takes, and restaurant and dish notes are never shared with other users, and
+your notes never leave your device except through your own iCloud. Your takes and favorites
+leave it only if you choose to share them anonymously for
+<a href="#mq-recommended">MQ recommended</a>, and then never with your name, account or notes.</p>
 
 <p>When you add a restaurant that has no menu in MenuQuest yet, MenuQuest's server may read
 that restaurant's own public website to find its menu, and adds it to the shared library.
@@ -148,11 +155,11 @@ The only thing it uses from you is which restaurant you added.</p>
 link sent to your email, MenuQuest's server (Supabase) stores your account's email address
 (with Sign in with Apple, this can be a private relay address Apple creates for you) and links
 your app ID to it. Your daily usage counts and any menus or menu reports you share are then
-linked to your account. Your restaurants, ratings, and notes still stay on your device and in
-your iCloud.</p>
+linked to your account. Your restaurants, takes, and notes still stay on your device and in
+your iCloud. Takes you share for MQ recommended are never linked to your account.</p>
 <p>You can sign out or delete your account at any time in Settings › Account. Deleting it
 removes your account and email address from MenuQuest's server, along with any feedback you
-sent; menus you shared stay in the library but are no longer linked to you.</p>
+sent and every take you shared for MQ recommended; menus you shared stay in the library but are no longer linked to you.</p>
 
 <p>When we test a new feature before it's ready for everyone, MenuQuest's server keeps a
 testers list of the app IDs that can see it. If you're on one, your app ID is stored there
@@ -169,10 +176,10 @@ whether it's confirmed, and the note), who planned or last changed each meal, an
 person chose to show, and who owns the trip). Everyone on the trip sees all of this, including
 the names of the others. Up to 8 people can be on a trip.</p>
 <p>A shared trip's On Deck list is kept the same way: each restaurant idea (its name, Google
-Place ID, cuisine and neighborhood, and a note), who added it, and the hearts people give it
-(who hearted which idea). Everyone on the trip sees who suggested and who hearted each idea.
+Place ID, cuisine and neighborhood, and a note), who added it, and who marked it a favorite. Everyone on the trip sees who
+suggested each idea and whose favorite it is.
 Scheduling an idea for a meal moves it into the plan; removing it deletes it from the server.
-Leaving a trip, or being removed, takes your hearts away; ideas you added stay on the trip
+Leaving a trip, or being removed, takes your favorites away; ideas you added stay on the trip
 without your name.</p>
 <p>If you allow notifications, MenuQuest can tell you when someone else on a shared trip plans,
 changes or clears a meal, or joins (at most one alert per person per trip every 10 minutes).
@@ -181,7 +188,7 @@ and whether you want these alerts, and keeps a short log of each change (who, wh
 day, and the restaurant's name) for up to a week. Alerts go through Apple's push service and
 show the trip's name, the person's name and the change. You can turn them off in Settings ›
 Notifications. Signing out removes your phone's push address; so does deleting your account.</p>
-<p>Your reminders, ratings, the dishes you try, your notes on restaurants and dishes, and your
+<p>Your reminders, takes, the dishes you try, your notes on restaurants and dishes, and your
 trip quests are never part of a shared trip; they stay on your device and in your iCloud.</p>
 <p>The invite link holds a code that lets anyone with it see whose trip it is, where, and when,
 and join it. The code is after the “#” in the link, so it isn't sent to the website. The owner
@@ -199,22 +206,47 @@ table”. Inviting people and joining a table need a signed-in account.</p>
 Google Place ID, address, map location and cuisine), the day, the reservation time and time
 zone, how it was booked, whether it's confirmed, the booking link, the host's note, and the
 people at the table (their account ID, the name each person chose to show, and who the host
-is). It also keeps the dishes people pin for the table (the dish's name, menu section and
-price, and who pinned it). Everyone at the table sees all of this, including the names of the
-others and who pinned each dish. Up to 8 people can be at a table.</p>
-<p>Only the host can change the table's details. Table pins belong to the table only: they
-never change the dishes you've tried, your ratings or your pinned restaurants. Your reminders,
-ratings, the dishes you mark off, and your notes on restaurants and dishes are never part of a
+is). It also keeps the dishes people favorite for the table (called pins in older versions: the
+dish's name, menu section and price, and who added it). Everyone at the table sees all of this,
+including the names of the others and whose favorite each dish is. Up to 8 people can be at a table.</p>
+<p>Only the host can change the table's details. A table's favorites belong to the table only: they
+never change the dishes you've tried, your takes, your own favorites or your pinned restaurants. Your reminders,
+takes, the dishes you mark off, and your notes on restaurants and dishes are never part of a
 shared table; they stay on your device and in your iCloud. Reminders you set on a table you
 joined are notifications on your iPhone and aren't sent anywhere. Your phone keeps a copy of
 the tables you're at so they show without a connection.</p>
 <p>The invite link holds a code that lets anyone with it see whose table it is, the restaurant,
 the day and time, and join it. The code is after the “#” in the link, so it isn't sent to the
 website. The host can make a new link at any time, which stops the old one working.</p>
-<p>The host can remove people (their pins go with them) or stop sharing. Stopping sharing, or
-deleting the reservation, deletes the server's copy and its pins; the host keeps their own
-reservation. Leaving a table removes you and your pins from it. Deleting your account removes
+<p>The host can remove people (their favorites go with them) or stop sharing. Stopping sharing, or
+deleting the reservation, deletes the server's copy and its favorites; the host keeps their own
+reservation. Leaving a table removes you and your favorites from it. Deleting your account removes
 you from every table and deletes the server's copy of the tables you host.</p>
+
+<h2 id="mq-recommended">MQ recommended (only if you opt in)</h2>
+<p>MQ recommended marks dishes and restaurants that many MenuQuest diners liked. It's built only
+from diners who choose to share. Sharing is off until you turn it on, when the app asks or in
+Settings › MQ recommended.</p>
+<p>When sharing is on, MenuQuest's server (Supabase) keeps, for each dish you've given a take:
+MenuQuest's own key for the restaurant, the dish's name as printed on the menu, your take (Good,
+Not for me, or favorite), and the month. It also keeps restaurants you've made a favorite at
+places you've visited. When you change or clear a take, the server's copy changes too. If you
+choose to share your past takes when you turn sharing on, those are sent as well; otherwise only
+takes from then on.</p>
+<p>These are stored with a random contributor code made on your iPhone when you turn sharing on.
+It's kept in your iCloud Keychain, so your iPad shares as the same diner. The server keeps only a
+scrambled copy of the code, not your account, email, app ID or anything that names you, and it
+can't link your takes back to you. To stop flooding, the server counts how many takes each
+app ID sends per day; that count is kept separately from your takes and
+deleted after 2 days.</p>
+<p>Each night the shared takes are pooled. A dish needs takes from at least 5 diners before it
+can be marked. Other people only ever see the MQ recommended mark: never anyone's take, a score,
+or a count, and never who shared. Only diners' takes award it; MenuQuest's own menu reading, AI,
+Google and other web data never do. Your notes, photos, the reasons you give, and the exact
+days you ate are never shared.</p>
+<p>You can turn sharing off at any time in Settings › MQ recommended. That deletes everything you
+shared from MenuQuest's server and erases the contributor code from your devices. Deleting your
+account does the same.</p>
 
 <h2 id="website">The MenuQuest website</h2>
 <p>menuquest.app has no ads, analytics, or tracking cookies. If you request a beta invite
@@ -253,7 +285,8 @@ feedback you choose to submit with the developer, as described in
 removes its meal plans and reminders; deleting a shared trip also leaves it, or stops sharing it
 if it's yours; deleting a shared reservation stops sharing its table), leave any table you
 joined, and reset your taste answers (here and in
-your iCloud) in Settings → Your tastes. Deleting the app removes its data from
+your iCloud) in Settings → Your tastes, and stop sharing takes for MQ recommended (which deletes
+what you shared) in Settings → MQ recommended. Deleting the app removes its data from
 your device; to remove the iCloud copy, go to Settings → [your name] → iCloud → Manage
 Account Storage → MenuQuest → Delete Data.</p>
 
@@ -261,8 +294,7 @@ Account Storage → MenuQuest → Delete Data.</p>
 <p>MenuQuest is not directed at children under 13 and doesn't knowingly collect their data.</p>
 
 <h2>Changes</h2>
-<p>If this policy changes — for example, when community ratings arrive — the updated version
-will be posted here with a new effective date before the change ships.</p>
+<p>If this policy changes, the updated version will be posted here with a new effective date before the change ships.</p>
 
 <h2>Contact</h2>
 <p>Questions? Email <a href="mailto:jeff@jeffherb.com">jeff@jeffherb.com</a>.</p>
