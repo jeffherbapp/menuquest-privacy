@@ -343,8 +343,8 @@
         return null;
       }
     };
-    const [queue, research, feedback] = await Promise.all([
-      read("review_queue"), read("research", {}), read("feedback", { status: "new", limit: 1, offset: 0 }),
+    const [queue, research, feedback, sites] = await Promise.all([
+      read("review_queue"), read("research", {}), read("feedback", { status: "new", limit: 1, offset: 0 }), read("website_checks", {}),
     ]);
     const lines = [];
     const plural = (n, one, many) => num(n) + " " + (n === 1 ? one : many);
@@ -359,6 +359,12 @@
     if (todo) lines.push([plural(todo, "pre-read place", "pre-read places") + " couldn't be read: to research.", "Pre-loading", () => {
       showTab("preload");
       $("research-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    }]);
+    const doubtful = sites && sites.counts ? Number(sites.counts.waiting) || 0 : 0;
+    const late = doubtful ? Number(sites.counts.overdue) || 0 : 0;
+    if (doubtful) lines.push([plural(doubtful, "website", "websites") + " may not be the restaurant's" + (late ? " (" + num(late) + " over a week old)" : "") + ".", "Pre-loading", () => {
+      showTab("preload");
+      $("wc-section").scrollIntoView({ behavior: "smooth", block: "start" });
     }]);
     const fresh = feedback && feedback.counts ? Number(feedback.counts.new) || 0 : 0;
     if (fresh) lines.push([plural(fresh, "new piece", "new pieces") + " of feedback.", "Feedback", () => showTab("feedback")]);
@@ -546,6 +552,7 @@
     $("tab-macs").hidden = name !== "macs";
     if ((name === "preload" || name === "macs") && !bg.loaded) loadBackground();
     if (name === "preload" && window.MQResearch) window.MQResearch.open();
+    if (name === "preload" && window.MQSiteChecks) window.MQSiteChecks.open();
     $("tab-crowd").hidden = name !== "crowd";
     if (name === "crowd" && window.MQCrowd) window.MQCrowd.open();
     $("tab-trips").hidden = name !== "trips";
