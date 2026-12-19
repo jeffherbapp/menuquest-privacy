@@ -622,14 +622,16 @@
 
   function renderQueue(queue) {
     const items = (queue && Array.isArray(queue.items)) ? queue.items : [];
-    libSay(queue ? (items.length ? "Menus set aside for you: re-reads that found far fewer dishes than the live menu, and menus from a website that may be another restaurant's. Nothing changes until you approve." : "Nothing waiting for review.") : "Couldn't load the review queue.", !queue);
+    libSay(queue ? (items.length ? "Menus set aside for you: re-reads that found far fewer dishes than the live menu, menus from a website that may be another restaurant's, and menus only partly read. Nothing changes until you approve." : "Nothing waiting for review.") : "Couldn't load the review queue.", !queue);
     $("lib-items").replaceChildren(...items.map((it) => {
       const li = el("li");
       const row = el("button", "lib-row");
       row.type = "button";
       const tags = el("span", "lib-tags");
-      const held = it.reason === "name_mismatch";
-      tags.append(held ? badge("Website may not match", "off") : badge(num(it.new_count) + " vs " + num(it.live_count) + " dishes", "off"));
+      const held = it.reason === "name_mismatch" || it.reason === "incomplete";
+      tags.append(it.reason === "name_mismatch" ? badge("Website may not match", "off")
+        : it.reason === "incomplete" ? badge("Only partly read", "off")
+        : badge(num(it.new_count) + " vs " + num(it.live_count) + " dishes", "off"));
       row.append(el("span", "lib-name", it.name || it.place_id), tags,
         el("span", "lib-meta", (held ? "Read " : "Re-read ") + when(it.created_at) + (it.model && !held ? " · " + it.model : "")));
       row.addEventListener("click", () => { lib.review = it; openMenu(it.place_id, it.menu_id || null); });
@@ -651,6 +653,15 @@
         p.append(a, document.createTextNode("."));
       }
       card.append(p, el("p", "muted", "Approve if it's this restaurant's menu: it goes live and later reads of this website aren't held. Reject to keep it hidden."));
+    } else if (it.reason === "incomplete") {
+      // Part of the menu is known to be left out: too many menu pictures, or a menu file too big.
+      const p = el("p", null, "This menu (" + num(it.new_count) + " dishes) was only partly read: " + (it.detail || "part of it was left out") + ". ");
+      if (it.source_url) {
+        const a = el("a", null, "Open the page it was read from");
+        a.href = it.source_url; a.target = "_blank"; a.rel = "noopener";
+        p.append(a, document.createTextNode("."));
+      }
+      card.append(p, el("p", "muted", "Approve if what was read is still worth showing: it goes live as it is. Reject to keep it hidden."));
     } else {
       card.append(el("p", null, "A background re-read found " + num(it.new_count) + " dishes; the live menu has " + num(it.live_count) +
         ". It was set aside because that's less than half. It's shown below."));
@@ -675,7 +686,11 @@
     const it = lib.review;
     if (!it) return;
     const held = it.reason === "name_mismatch";
-    const ok = held
+    const ok = it.reason === "incomplete"
+      ? window.confirm(approve
+        ? "Make this partly read menu live?\n\nIts " + num(it.new_count) + " dishes go live for everyone, with part of the menu missing."
+        : "Reject this menu?\n\nIt stays hidden.")
+      : held
       ? (approve
         ? window.confirm("This is the restaurant's menu?\n\nIts " + num(it.new_count) + " dishes go live for everyone, and later reads of this website aren't held.")
         : window.confirm("Reject this menu?\n\nIt stays hidden. Later reads of this website stay held until its website is fixed."))
